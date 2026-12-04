@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Kişisel Finans Terminali</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; }
+    select, input, button { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
+    input#symbol { width: 105px; text-transform: uppercase; }
+    button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
+    button.primary:active { background: #1e53e5; }
+    .workspace { display: flex; height: calc(100vh - 52px); }
+    .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 8px; flex-shrink: 0; }
+    .tool-btn { width: 36px; height: 36px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    .tool-btn.active { background: #2962ff; color: #fff; }
+    .chart-wrapper { position: relative; flex: 1; height: 100%; overflow: hidden; }
+    #chart, #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    #drawCanvas { pointer-events: none; z-index: 10; }
+    #drawCanvas.drawing-mode { pointer-events: auto; cursor: crosshair; touch-action: none; }
+    .status-bar { font-size: 11px; color: #787b86; margin-left: auto; }
+    @media (max-width: 600px) {
+      .workspace { height: calc(100vh - 86px); }
+      .status-bar { width: 100%; margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <select id="market" onchange="updatePlaceholder()">
+      <option value="CRYPTO">Kripto</option>
+      <option value="BIST">BIST</option>
+    </select>
+    <input type="text" id="symbol" value="BTCUSDT" placeholder="Sembol">
+    <select id="interval">
+      <option value="15m">15D</option>
+      <option value="1h">1S</option>
+      <option value="4h">4S (Kripto)</option>
+      <option value="1d" selected>1G</option>
+      <option value="1wk">1H</option>
+    </select>
+    <button class="primary" onclick="loadChart()">Getir</button>
+    <span class="status-bar" id="statusText">Hazır</span>
+  </div>
+
+  <div class="workspace">
+    <div class="sidebar">
+      <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="Grafik Kaydır">↖</button>
+      <button class="tool-btn" id="btn-trend" onclick="setTool('trend')" title="Trend Çizgisi">╱</button>
+      <button class="tool-btn" id="btn-hline" onclick="setTool('hline')" title="Yatay Çizgi">―</button>
+      <button class="tool-btn" id="btn-fib" onclick="setTool('fib')" title="Fibonacci">☰</button>
+      <button class="tool-btn" onclick="undoLast()" title="Geri Al">↩</button>
+      <button class="tool-btn" onclick="clearDrawings()" title="Temizle">🗑</button>
+    </div>
+    <div class="chart-wrapper" id="chartWrapper">
+      <div id="chart"></div>
+      <canvas id="drawCanvas"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const wrapper = document.getElementById('chartWrapper');
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      timeScale: { timeVisible: true, secondsVisible: false }
+    });
+
+    const candleSeries = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
+    const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20' });
+    const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50' });
+    const psarSeries = chart.addLineSeries({ color: '#e91e63', lineWidth: 0, pointMarkersVisible: true, pointMarkersRadius: 2, title: 'PSAR' });
+
+    let currentTool = 'cursor';
+    let drawings = [];
+    let activePoints = [];
+    let mousePos = null;
+    let currentKey = 'CRYPTO_BTCUSDT';
+
+    function updatePlaceholder() {
+      const m = document.getElementById('market').value;
+      document.getElementById('symbol').value = m === 'CRYPTO' ? 'BTCUSDT' : 'THYAO';
+    }
+
+    function setTool(tool) {
+      currentTool = tool;
+      activePoints = [];
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      const btn = document.getElementById(`btn-${tool}`);
+      if (btn) btn.classList.add('active');
+      canvas.classList.toggle('drawing-mode', tool !== 'cursor');
+      const hints = {
+        cursor: 'Grafiği parmakla/fareyle kaydırabilirsiniz',
+        trend: 'Başlangıç ve bitiş noktasına dokunun',
+        hline: 'Yatay çizgi için bir seviyeye dokunun',
+        fib: 'Dip ve tepe noktasına sırayla dokunun'
+      };
+      document.getElementById('statusText').innerText = hints[tool];
+    }
+
+    function getClientXY(e) {
+      if (e.touches && e.touches.length > 0) {
+        return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+      }
+      return { clientX: e.clientX, clientY: e.clientY };
+    }
+
+    function getChartCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const { clientX, clientY } = getClientXY(e);
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const time = chart.timeScale().coordinateToTime(x);
+      const price = candleSeries.coordinateToPrice(y);
+      return { x, y, time, price };
+    }
+
+    function handleMove(e) {
+      if (currentTool === 'cursor') return;
+      if (e.cancelable) e.preventDefault();
+      mousePos = getChartCoords(e);
+      renderDrawings();
+    }
+
+    function handlePointSelect(e) {
+      if (currentTool === 'cursor') return;
+      if (e.cancelable) e.preventDefault();
+      const pt = getChartCoords(e);
+      if (pt.price === null) return;
+
+      if (currentTool === 'hline') {
+        drawings.push({ type: 'hline', p1: pt });
+        saveDrawings();
+        setTool('cursor');
+      } else {
+        activePoints.push(pt);
+        if (activePoints.length === 2) {
+          drawings.push({ type: currentTool, p1: activePoints[0], p2: activePoints[1] });
+          activePoints = [];
+          saveDrawings();
+          setTool('cursor');
+        } else {
+          document.getElementById('statusText').innerText = 'Şimdi 2. noktaya dokunun';
+        }
+      }
+      renderDrawings();
+    }
+
+    canvas.addEventListener('mousemove', handleMove);
+    canvas.addEventListener('touchmove', handleMove, { passive: false });
+    canvas.addEventListener('click', handlePointSelect);
+    canvas.addEventListener('touchstart', handlePointSelect, { passive: false });
+
+    function toPixel(pt) {
+      const x = pt.time ? chart.timeScale().timeToCoordinate(pt.time) : pt.x;
+      const y = candleSeries.priceToCoordinate(pt.price);
+      return { x, y };
+    }
+
+    function renderDrawings() {
+      canvas.width = wrapper.clientWidth;
+      canvas.height = wrapper.clientHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const all = [...drawings];
+      if (activePoints.length === 1 && mousePos) {
+        all.push({ type: currentTool, p1: activePoints[0], p2: mousePos, preview: true });
+      }
+
+      all.forEach(d => {
+        const c1 = toPixel(d.p1);
+        if (c1.y === null) return;
+
+        if (d.type === 'hline') {
+          ctx.strokeStyle = '#ffeb3b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, c1.y);
+          ctx.lineTo(canvas.width, c1.y);
+          ctx.stroke();
+          ctx.fillStyle = '#ffeb3b';
+          ctx.font = '11px sans-serif';
+          ctx.fillText(d.p1.price.toFixed(2), 10, c1.y - 4);
+        } else if (d.type === 'trend' && d.p2) {
+          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          if (c1.x === null || c2.x === null || c2.y === null) return;
+          ctx.strokeStyle = '#2962ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(c1.x, c1.y);
+          ctx.lineTo(c2.x, c2.y);
+          ctx.stroke();
+        } else if (d.type === 'fib' && d.p2) {
+          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          if (c1.x === null || c2.x === null || c2.y === null) return;
+          const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+          const colors = ['#787b86', '#f44336', '#ff9800', '#4caf50', '#00bcd4', '#2196f3', '#787b86'];
+          const startX = Math.min(c1.x, c2.x);
+          const endX = Math.max(c1.x, c2.x);
+          const priceDiff = d.p2.price - d.p1.price;
+
+          levels.forEach((lvl, idx) => {
+            const y = c1.y + (c2.y - c1.y) * lvl;
+            const lvlPrice = d.p1.price + priceDiff * lvl;
+            ctx.strokeStyle = colors[idx];
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(startX, y);
+            ctx.lineTo(endX, y);
+            ctx.stroke();
+            ctx.fillStyle = colors[idx];
+            ctx.font = '11px sans-serif';
+            ctx.fillText(`${lvl} (${lvlPrice.toFixed(2)})`, startX + 4, y - 3);
+          });
+        }
+      });
+    }
+
+    function saveDrawings() {
+      localStorage.setItem('drawings_' + currentKey, JSON.stringify(drawings));
+    }
+
+    function loadSavedDrawings() {
+      const saved = localStorage.getItem('drawings_' + currentKey);
+      drawings = saved ? JSON.parse(saved) : [];
+      renderDrawings();
+    }
+
+    function undoLast() {
+      drawings.pop();
+      saveDrawings();
+      renderDrawings();
+    }
+
+    function clearDrawings() {
+      drawings = [];
+      saveDrawings();
+      renderDrawings();
+    }
+
+    chart.timeScale().subscribeVisibleTimeRangeChange(renderDrawings);
+    window.addEventListener('resize', () => {
+      chart.resize(wrapper.clientWidth, wrapper.clientHeight);
+      renderDrawings();
+    });
+
+    async function loadChart() {
+      const market = document.getElementById('market').value;
+      const symbol = document.getElementById('symbol').value.toUpperCase().trim();
+      const interval = document.getElementById('interval').value;
+      currentKey = `${market}_${symbol}`;
+      document.getElementById('statusText').innerText = 'Yükleniyor...';
+
+      const res = await fetch(`/api/data?market=${market}&symbol=${symbol}&interval=${interval}`);
+      const data = await res.json();
+      if (data.error) {
+        document.getElementById('statusText').innerText = 'Hata: ' + data.error;
+        return;
+      }
+
+      candleSeries.setData(data.candles);
+      ema20Series.setData(data.ema20);
+      ema50Series.setData(data.ema50);
+      psarSeries.setData(data.psar);
+      chart.timeScale().fitContent();
+      loadSavedDrawings();
+      document.getElementById('statusText').innerText = `${symbol} (${data.candles.length} mum)`;
+    }
+
+    loadChart();
+  </script>
+</body>
+</html>
