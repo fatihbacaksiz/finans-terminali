@@ -225,13 +225,28 @@
       });
     }
 
-    function saveDrawings() {
-      localStorage.setItem('drawings_' + currentKey, JSON.stringify(drawings));
+    async function saveDrawings() {
+      document.getElementById('statusText').innerText = 'Buluta kaydediliyor...';
+      try {
+        await fetch('/api/drawings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: currentKey, drawings: drawings })
+        });
+        document.getElementById('statusText').innerText = 'Buluta kaydedildi ✓';
+      } catch (err) {
+        document.getElementById('statusText').innerText = 'Kayıt hatası';
+      }
     }
 
-    function loadSavedDrawings() {
-      const saved = localStorage.getItem('drawings_' + currentKey);
-      drawings = saved ? JSON.parse(saved) : [];
+    async function loadSavedDrawings() {
+      try {
+        const res = await fetch(`/api/drawings?key=${encodeURIComponent(currentKey)}`);
+        const data = await res.json();
+        drawings = Array.isArray(data) ? data : [];
+      } catch (err) {
+        drawings = [];
+      }
       renderDrawings();
     }
 
@@ -272,8 +287,8 @@
       ema50Series.setData(data.ema50);
       psarSeries.setData(data.psar);
       chart.timeScale().fitContent();
-      loadSavedDrawings();
-      document.getElementById('statusText').innerText = `${symbol} (${data.candles.length} mum)`;
+      await loadSavedDrawings();
+      document.getElementById('statusText').innerText = `${symbol} hazır`;
     }
 
     loadChart();

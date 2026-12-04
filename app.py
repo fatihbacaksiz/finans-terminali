@@ -5,6 +5,7 @@ import pandas as pd
 import requests
 
 app = Flask(__name__)
+GSHEET_URL = os.environ.get("GSHEET_URL", "").strip()
 
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
@@ -94,6 +95,22 @@ def api_data():
         psar_data = [{"time": int(r.time), "value": round(r.psar, 4)} for r in df.itertuples() if pd.notna(r.psar)]
 
         return jsonify({"candles": candles, "ema20": ema20, "ema50": ema50, "psar": psar_data})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/drawings", methods=["GET", "POST"])
+def handle_drawings():
+    if not GSHEET_URL:
+        return jsonify([]) if request.method == "GET" else jsonify({"status": "no_url"})
+    try:
+        if request.method == "GET":
+            key = request.args.get("key", "")
+            res = requests.get(GSHEET_URL, params={"key": key}, timeout=10)
+            return jsonify(res.json())
+        else:
+            payload = request.get_json()
+            res = requests.post(GSHEET_URL, json=payload, timeout=10)
+            return jsonify(res.json())
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
