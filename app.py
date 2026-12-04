@@ -2,10 +2,45 @@ import os
 from flask import Flask, render_template, request, jsonify
 import yfinance as yf
 import pandas as pd
-import pandas_ta as ta
 import requests
 
 app = Flask(__name__)
+
+def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
+    length = len(close)
+    psar = [None] * length
+    bull = True
+    af = af0
+    ep = high[0]
+    sar = low[0]
+
+    for i in range(1, length):
+        psar[i] = sar
+        if bull:
+            sar = sar + af * (ep - sar)
+            sar = min(sar, low[i - 1], low[i - 2] if i >= 2 else low[i - 1])
+            if low[i] < sar:
+                bull = False
+                sar = ep
+                ep = low[i]
+                af = af0
+            else:
+                if high[i] > ep:
+                    ep = high[i]
+                    af = min(af + af_step, max_af)
+        else:
+            sar = sar + af * (ep - sar)
+            sar = max(sar, high[i - 1], high[i - 2] if i >= 2 else high[i - 1])
+            if high[i] > sar:
+                bull = True
+                sar = ep
+                ep = high[i]
+                af = af0
+            else:
+                if low[i] < ep:
+                    ep = low[i]
+                    af = min(af + af_step, max_af)
+    return psar
 
 def get_crypto_data(symbol, interval="1d", limit=300):
     url = "https://api.binance.com/api/v3/klines"
@@ -32,7 +67,7 @@ def get_bist_data(symbol, interval="1d", period="1y"):
     date_col = "Datetime" if "Datetime" in df.columns else "Date"
     df["time"] = (pd.to_datetime(df[date_col]).astype("int64") // 10**9).astype(int)
     df = df.rename(columns={"Open": "open", "High": "high", "Low": "low", "Close": "close", "Volume": "volume"})
-    return df[["time", "open", "high", "low", "close", "volume"]].dropna()
+    return df[["time", "open", "high", "low", "close", "volume"]].dropna().reset_index(drop=True)
 
 @app.route("/")
 def index():
@@ -49,11 +84,9 @@ def api_data():
         if df.empty:
             return jsonify({"error": "Veri bulunamadi"}), 404
 
-        df["ema20"] = ta.ema(df["close"], length=20)
-        df["ema50"] = ta.ema(df["close"], length=50)
-        psar = ta.psar(df["high"], df["low"], df["close"])
-        psar_cols = [c for c in psar.columns if c.startswith("PSARl_") or c.startswith("PSARs_")]
-        df["psar"] = psar[psar_cols[0]].fillna(psar[psar_cols[1]])
+        df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
+        df["ema50"] = df["close"].ewm(span=50, adjust=False).mean()
+        df["psar"] = calculate_psar(df["high"].tolist(), df["low"].tolist(), df["close"].tolist())
 
         candles = df[["time", "open", "high", "low", "close"]].to_dict(orient="records")
         ema20 = [{"time": int(r.time), "value": round(r.ema20, 4)} for r in df.itertuples() if pd.notna(r.ema20)]
