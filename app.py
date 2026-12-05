@@ -1,6 +1,6 @@
 import os
+import time
 from flask import Flask, render_template, request, jsonify
-import yfinance as yf
 import pandas as pd
 import requests
 
@@ -10,6 +10,8 @@ GSHEET_URL = os.environ.get("GSHEET_URL", "").strip()
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
     psar = [None] * length
+    if length < 2:
+        return psar
     bull = True
     af = af0
     ep = high[0]
@@ -44,31 +46,119 @@ def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     return psar
 
 def get_crypto_data(symbol, interval="1d", limit=300):
-    url = "https://api.binance.com/api/v3/klines"
-    params = {"symbol": symbol.upper(), "interval": interval, "limit": limit}
-    res = requests.get(url, params=params, timeout=10).json()
-    
-    df = pd.DataFrame(res, columns=[
-        "time", "open", "high", "low", "close", "volume",
-        "close_time", "qav", "num_trades", "taker_base_vol", "taker_quote_vol", "ignore"
-    ])
-    df["time"] = (df["time"] // 1000).astype(int)
+    sym = symbol.upper().replace("-", "").strip()
+    base = sym.replace("USDT", "").replace("USD", "")
+    if not base:
+        base = "BTC"
+
+    # 1. Kaynak: KuCoin Public API (ABD/Render IP engeli yoktur, anlik ve gecmis veri verir)
+    kucoin_sym = f"{base}-USDT"
+    kucoin_map = {"15m": "15min", "1h": "1hour", "4h": "4hour", "1d": "1day", "1wk": "1week"}
+    kc_type = kucoin_map.get(interval, "1day")
+    try:
+        res = requests.get(
+            "https://api.kucoin.com/api/v1/market/candles",
+            params={"type": kc_type, "symbol": kucoin_sym},
+            timeout=10
+        ).json()
+        rows = res.get("data", [])
+        if rows and len(rows) > 5:
+            rows.reverse()  # KuCoin yeniden eskiye verir, ters ceviriyoruz
+            rows = rows[-limit:]
+            df = pd.DataFrame(rows, columns=["time", "open", "close", "high", "low", "volume", "turnover"])
+            df["time"] = df["time"].astype(int)
+            for col in ["open", "high", "low", "close", "volume"]:
+                df[col] = df[col].astype(float)
+            return df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time").reset_index(drop=True)
+    except Exception:
+        pass
+
+    # 2. Yedek Kaynak: Kraken Public API
+    kraken_base = "XBT" if base == "BTC" else base
+    kraken_pair = f"{kraken_base}USD"
+    kraken_map = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1wk": 10080}
+    kr_int = kraken_map.get(interval, 1440)
+    res = requests.get(
+        "https://api.kraken.com/0/public/OHLC",
+        params={"pair": kraken_pair, "interval": kr_int},
+        timeout=10
+    ).json()
+    result = res.get("result", {})
+    pair_keys = [k for k in result.keys() if k != "last"]
+    if not pair_keys:
+        raise ValueError(f"Kripto sembolu bulunamadi: {sym}")
+    rows = result[pair_keys[0]][-limit:]
+    df = pd.DataFrame(rows, columns=["time", "open", "high", "low", "close", "vwap", "volume", "count"])
+    df["time"] = df["time"].astype(int)
     for col in ["open", "high", "low", "close", "volume"]:
         df[col] = df[col].astype(float)
-    return df[["time", "open", "high", "low", "close", "volume"]]
+    return df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time").reset_index(drop=True)
 
-def get_bist_data(symbol, interval="1d", period="1y"):
-    ticker = symbol.upper() if symbol.upper().endswith(".IS") else f"{symbol.upper()}.IS"
-    if interval in ["15m", "1h"]:
-        period = "60d"
-    df = yf.download(ticker, period=period, interval=interval, progress=False)
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    df = df.reset_index()
-    date_col = "Datetime" if "Datetime" in df.columns else "Date"
-    df["time"] = (pd.to_datetime(df[date_col]).astype("int64") // 10**9).astype(int)
-    df = df.rename(columns={"Open": "open", "High": "high", "Low": "low", "Close": "close", "Volume": "volume"})
-    return df[["time", "open", "high", "low", "close", "volume"]].dropna().reset_index(drop=True)
+def get_bist_data(symbol, interval="1d"):
+    clean_sym = symbol.upper().strip()
+    ticker = clean_sym if clean_sym.endswith(".IS") else f"{clean_sym}.IS"
+
+    now = int(time.time())
+    # Zaman dilimine gore geriye donuk saniye hesabi
+    if interval in ["15m", "1h", "4h"]:
+        yh_interval = "15m" if interval == "15m" else "1h"
+        period1 = now - (58 * 86400)  # Son 58 gun
+    elif interval == "1wk":
+        yh_interval = "1wk"
+        period1 = now - (3 * 365 * 86400)  # Son 3 yil
+    else:
+        yh_interval = "1d"
+        period1 = now - (400 * 86400)  # Son 400 gun
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    }
+    params = {
+        "period1": period1,
+        "period2": now,
+        "interval": yh_interval,
+        "includePrePost": "false"
+    }
+
+    for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
+        try:
+            url = f"https://{host}/v8/finance/chart/{ticker}"
+            res = requests.get(url, params=params, headers=headers, timeout=10).json()
+            chart_data = res.get("chart", {}).get("result")
+            if not chart_data:
+                continue
+            result = chart_data[0]
+            timestamps = result.get("timestamp", [])
+            quote = result.get("indicators", {}).get("quote", [{}])[0]
+            if not timestamps:
+                continue
+
+            df = pd.DataFrame({
+                "time": timestamps,
+                "open": quote.get("open"),
+                "high": quote.get("high"),
+                "low": quote.get("low"),
+                "close": quote.get("close"),
+                "volume": quote.get("volume")
+            }).dropna(subset=["open", "high", "low", "close"])
+
+            df["time"] = df["time"].astype(int)
+            for col in ["open", "high", "low", "close"]:
+                df[col] = df[col].astype(float)
+            df["volume"] = df["volume"].fillna(0).astype(float)
+
+            # Gunluk ve haftalik grafiklerde ayni gune ait mukerrer zaman damgalarini temizle
+            if yh_interval in ["1d", "1wk"]:
+                df["day_key"] = df["time"] // 86400
+                df = df.drop_duplicates(subset=["day_key"], keep="last").drop(columns=["day_key"])
+
+            df = df.sort_values("time").drop_duplicates("time").reset_index(drop=True)
+            if len(df) > 1:
+                return df
+        except Exception:
+            continue
+
+    raise ValueError(f"BIST verisi alinamadi: {ticker}")
 
 @app.route("/")
 def index():
@@ -82,8 +172,8 @@ def api_data():
 
     try:
         df = get_crypto_data(symbol, interval) if market == "CRYPTO" else get_bist_data(symbol, interval)
-        if df.empty:
-            return jsonify({"error": "Veri bulunamadi"}), 404
+        if df.empty or len(df) < 2:
+            return jsonify({"error": "Yeterli mum verisi bulunamadi"}), 404
 
         df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
         df["ema50"] = df["close"].ewm(span=50, adjust=False).mean()
