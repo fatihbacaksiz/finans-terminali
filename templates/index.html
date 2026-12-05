@@ -10,37 +10,90 @@
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; background: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-    .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; }
-    select, input, button { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
-    input#symbol { width: 100px; text-transform: uppercase; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; position: relative; z-index: 40; }
+    select, input, button, textarea { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
+    input#symbol { width: 92px; text-transform: uppercase; }
     button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
     button.primary:active { background: #1e53e5; }
+    button.fx-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #00bcd4; }
+    button.scan-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #4caf50; }
     button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
+    .ind-modal { position: absolute; top: 52px; left: 10px; width: 270px; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
+    .ind-modal.open { display: block; }
+    .ind-title { font-size: 12px; font-weight: bold; color: #787b86; text-transform: uppercase; margin: 8px 0 6px; border-bottom: 1px solid #2a2e39; padding-bottom: 4px; }
+    .ind-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; }
+    .ind-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+    .ind-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .custom-ma-box { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #2a2e39; }
+    .custom-ma-box input { width: 65px; padding: 5px 8px; }
+    .custom-ma-box button { flex: 1; background: #26a69a; border: none; font-weight: bold; cursor: pointer; }
+    .custom-ma-list { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .ma-tag { background: #2a2e39; padding: 3px 7px; border-radius: 3px; font-size: 11px; display: flex; align-items: center; gap: 5px; }
+    .ma-tag span { color: #ef5350; cursor: pointer; font-weight: bold; }
+    .screener-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 12px; }
+    .screener-overlay.open { display: flex; }
+    .screener-box { background: #1e222d; border: 1px solid #363a45; border-radius: 8px; width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.7); }
+    .scr-header { padding: 12px 16px; background: #191d27; border-bottom: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px; }
+    .scr-close { background: none; border: none; color: #ef5350; font-size: 18px; cursor: pointer; font-weight: bold; }
+    .scr-controls { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #2a2e39; background: #1e222d; }
+    .scr-controls select { flex: 1; min-width: 140px; }
+    .scr-run-btn { background: #26a69a; border: none; color: #fff; font-weight: bold; padding: 8px 16px; cursor: pointer; border-radius: 4px; }
+    .custom-formula-panel { padding: 12px 16px; background: #171b26; border-bottom: 1px solid #2a2e39; display: none; flex-direction: column; gap: 8px; }
+    .custom-formula-panel.visible { display: flex; }
+    .cf-saved-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .cf-saved-row select { flex: 1; min-width: 150px; color: #00bcd4; }
+    .cf-btn-save { background: #2962ff; border: none; padding: 6px 10px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .cf-btn-update { background: #ff9800; color: #131722; border: none; padding: 6px 10px; font-size: 12px; cursor: pointer; font-weight: 700; }
+    .cf-btn-del { background: #363a45; color: #ef5350; border: none; padding: 6px 10px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .cf-textarea { width: 100%; height: 58px; font-family: monospace; font-size: 13px; background: #131722; border: 1px solid #363a45; color: #4caf50; resize: vertical; }
+    .cf-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cf-chip { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 3px 7px; border-radius: 3px; font-size: 11px; font-family: monospace; cursor: pointer; }
+    .cf-chip:hover { background: #363a45; color: #fff; }
+    .cf-chip.fn { color: #00bcd4; border-color: #006064; }
+    .cf-chip.op { color: #ffeb3b; }
+    .cf-hint { font-size: 11px; color: #787b86; }
+    .scr-body { flex: 1; overflow-y: auto; padding: 0; }
+    .scr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .scr-table th { position: sticky; top: 0; background: #191d27; text-align: left; padding: 10px 12px; color: #787b86; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid #2a2e39; }
+    .scr-table td { padding: 10px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; }
+    .scr-table tr:hover td { background: #2a2e39; }
+    .pos { color: #26a69a; font-weight: bold; }
+    .neg { color: #ef5350; font-weight: bold; }
+    .scr-status { padding: 24px; text-align: center; color: #b2b5be; font-size: 13px; }
     .workspace { display: flex; height: calc(100vh - 52px); position: relative; }
     .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 8px; flex-shrink: 0; z-index: 20; }
     .tool-btn { width: 36px; height: 36px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
     .tool-btn.active { background: #2962ff; color: #fff; }
-    .chart-wrapper { position: relative; flex: 1; height: 100%; overflow: hidden; }
+    .charts-column { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+    .chart-wrapper { position: relative; flex: 1; width: 100%; overflow: hidden; }
     #chart, #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     #drawCanvas { pointer-events: none; z-index: 10; }
     #drawCanvas.drawing-mode { pointer-events: auto; cursor: crosshair; touch-action: none; }
-    
-    /* Sağ Takip Listesi Paneli */
-    .watchlist-panel { width: 220px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 30; transition: transform 0.2s ease; }
+    .sub-chart-wrapper { height: 160px; width: 100%; border-top: 1px solid #2a2e39; position: relative; display: none; }
+    .sub-chart-wrapper.visible { display: block; }
+    #subChart { width: 100%; height: 100%; }
+    .watchlist-panel { width: 245px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 30; }
     .watchlist-panel.hidden { display: none; }
-    .wl-header { padding: 10px; font-size: 13px; font-weight: bold; border-bottom: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center; }
-    .wl-add-btn { background: #26a69a; border: none; padding: 4px 8px; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: bold; }
+    .wl-top { padding: 10px; border-bottom: 1px solid #2a2e39; display: flex; flex-direction: column; gap: 8px; background: #191d27; }
+    .wl-select-row { display: flex; gap: 6px; }
+    .wl-select-row select { flex: 1; font-weight: 600; color: #ffeb3b; }
+    .wl-actions-row { display: flex; gap: 6px; justify-content: space-between; }
+    .wl-btn-sm { flex: 1; padding: 5px 6px; font-size: 11px; border: none; border-radius: 3px; cursor: pointer; font-weight: 600; text-align: center; }
+    .wl-new-btn { background: #2962ff; color: #fff; }
+    .wl-del-list-btn { background: #363a45; color: #ef5350; }
+    .wl-add-sym-btn { background: #26a69a; color: #fff; width: 100%; padding: 6px; font-size: 12px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; }
     .wl-items { flex: 1; overflow-y: auto; }
     .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; font-size: 13px; }
     .wl-item:hover, .wl-item.active { background: #2a2e39; }
     .wl-badge { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #b2b5be; margin-right: 6px; }
     .wl-del { color: #ef5350; background: none; border: none; font-size: 14px; cursor: pointer; padding: 2px 6px; }
-
+    .wl-empty { padding: 20px 12px; text-align: center; font-size: 12px; color: #787b86; }
     .status-bar { font-size: 11px; color: #787b86; margin-left: auto; }
     @media (max-width: 650px) {
       .workspace { height: calc(100vh - 86px); }
       .status-bar { width: 100%; margin-left: 0; }
-      .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 230px; box-shadow: -4px 0 12px rgba(0,0,0,0.5); }
+      .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 255px; box-shadow: -4px 0 12px rgba(0,0,0,0.6); }
+      .ind-modal { top: 86px; left: 10px; width: calc(100vw - 20px); max-width: 300px; }
     }
   </style>
 </head>
@@ -59,8 +112,92 @@
       <option value="1wk">1H</option>
     </select>
     <button class="primary" onclick="loadChart()">Getir</button>
-    <button class="list-toggle" onclick="toggleWatchlist()">★ Liste</button>
+    <button class="fx-btn" onclick="toggleIndMenu()">fx Göstergeler</button>
+    <button class="scan-btn" onclick="toggleScreener()">🔍 Tarayıcı</button>
+    <button class="list-toggle" onclick="toggleWatchlist()">★ Listelerim</button>
     <span class="status-bar" id="statusText">Hazır</span>
+  </div>
+
+  <div class="ind-modal" id="indModal">
+    <div class="ind-title" style="margin-top:0;">Ana Grafik Göstergeleri</div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-ema20" checked onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-ema50" checked onchange="toggleIndicator('ema50')"> <span class="ind-dot" style="background:#ff9800"></span> EMA 50</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-ema200" onchange="toggleIndicator('ema200')"> <span class="ind-dot" style="background:#ab47bc"></span> EMA 200</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-psar" checked onchange="toggleIndicator('psar')"> <span class="ind-dot" style="background:#e91e63"></span> Parabolic SAR</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-bb" onchange="toggleIndicator('bb')"> <span class="ind-dot" style="background:#00bcd4"></span> Bollinger Bantları (20,2)</label></div>
+    <div class="ind-title">Alt Panel Osilatörleri</div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-rsi" onchange="toggleSubIndicator('rsi')"> <span class="ind-dot" style="background:#ffb74d"></span> RSI (14)</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-macd" onchange="toggleSubIndicator('macd')"> <span class="ind-dot" style="background:#26a69a"></span> MACD (12, 26, 9)</label></div>
+    <div class="ind-title">Özel EMA Ekle</div>
+    <div class="custom-ma-box">
+      <input type="number" id="customMaLen" placeholder="Periyot" min="2" max="500" value="9">
+      <button onclick="addCustomEMA()">+ EMA Ekle</button>
+    </div>
+    <div class="custom-ma-list" id="customMaList"></div>
+  </div>
+
+  <div class="screener-overlay" id="screenerOverlay">
+    <div class="screener-box">
+      <div class="scr-header">
+        <span>🔍 Teknik Piyasa Tarayıcı</span>
+        <button class="scr-close" onclick="toggleScreener()">✕</button>
+      </div>
+      <div class="scr-controls">
+        <select id="scanScope">
+          <option value="active_list">Aktif Takip Listem</option>
+          <option value="all_lists">Tüm Takip Listelerim</option>
+          <option value="bist30">Hazır Havuz: BIST 30 Popüler</option>
+          <option value="crypto20">Hazır Havuz: Kripto Top 15</option>
+        </select>
+        <select id="scanInterval">
+          <option value="1h">1 Saatlik</option>
+          <option value="4h">4 Saatlik (Kripto)</option>
+          <option value="1d" selected>Günlük (1G)</option>
+          <option value="1wk">Haftalık (1H)</option>
+        </select>
+        <select id="scanStrategy" onchange="onStrategyChange()"></select>
+        <button class="scr-run-btn" onclick="runScreener()">Taramayı Başlat</button>
+      </div>
+
+      <div class="custom-formula-panel" id="customFormulaPanel">
+        <div class="cf-saved-row">
+          <select id="savedFormulasSelect" onchange="loadSelectedFormula()"></select>
+          <button class="cf-btn-save" onclick="saveNewFormula()">+ Yeni Kaydet</button>
+          <button class="cf-btn-update" onclick="updateSelectedFormula()">Güncelle</button>
+          <button class="cf-btn-del" onclick="deleteSelectedFormula()">Sil</button>
+        </div>
+        <textarea id="customFormulaInput" class="cf-textarea" placeholder="Örn: CROSS_UP(EMA(9), EMA(21)) and RSI(14) < 60"></textarea>
+        <div class="cf-chips">
+          <button class="cf-chip fn" onclick="insertToken('EMA(9)')">EMA(9)</button>
+          <button class="cf-chip fn" onclick="insertToken('SMA(20)')">SMA(20)</button>
+          <button class="cf-chip fn" onclick="insertToken('RSI(14)')">RSI(14)</button>
+          <button class="cf-chip fn" onclick="insertToken('BB_LOWER(20)')">BB_LOWER(20)</button>
+          <button class="cf-chip fn" onclick="insertToken('BB_UPPER(20)')">BB_UPPER(20)</button>
+          <button class="cf-chip fn" onclick="insertToken('CROSS_UP(close, EMA(20))')">CROSS_UP( , )</button>
+          <button class="cf-chip fn" onclick="insertToken('CROSS_DOWN(close, EMA(20))')">CROSS_DOWN( , )</button>
+          <button class="cf-chip fn" onclick="insertToken('PREV(close, 1)')">PREV( , 1)</button>
+          <button class="cf-chip" onclick="insertToken('close')">close</button>
+          <button class="cf-chip" onclick="insertToken('open')">open</button>
+          <button class="cf-chip" onclick="insertToken('high')">high</button>
+          <button class="cf-chip" onclick="insertToken('low')">low</button>
+          <button class="cf-chip" onclick="insertToken('volume')">volume</button>
+          <button class="cf-chip" onclick="insertToken('psar')">psar</button>
+          <button class="cf-chip" onclick="insertToken('macd')">macd</button>
+          <button class="cf-chip" onclick="insertToken('macd_signal')">macd_signal</button>
+          <button class="cf-chip op" onclick="insertToken('&gt;')">&gt;</button>
+          <button class="cf-chip op" onclick="insertToken('&lt;')">&lt;</button>
+          <button class="cf-chip op" onclick="insertToken('&gt;=')">&gt;=</button>
+          <button class="cf-chip op" onclick="insertToken('&lt;=')">&lt;=</button>
+          <button class="cf-chip op" onclick="insertToken('and')">VE (and)</button>
+          <button class="cf-chip op" onclick="insertToken('or')">VEYA (or)</button>
+        </div>
+        <div class="cf-hint">İstediğiniz periyodu parantez içine yazabilirsiniz: <code>EMA(50)</code>, <code>RSI(7)</code>, <code>PREV(volume, 1)</code></div>
+      </div>
+
+      <div class="scr-body" id="scrBody">
+        <div class="scr-status">Taramak istediğiniz havuzu ve teknik stratejiyi seçip <strong>Taramayı Başlat</strong> butonuna basın.</div>
+      </div>
+    </div>
   </div>
 
   <div class="workspace">
@@ -72,14 +209,27 @@
       <button class="tool-btn" onclick="undoLast()" title="Geri Al">↩</button>
       <button class="tool-btn" onclick="clearDrawings()" title="Temizle">🗑</button>
     </div>
-    <div class="chart-wrapper" id="chartWrapper">
-      <div id="chart"></div>
-      <canvas id="drawCanvas"></canvas>
+    
+    <div class="charts-column" id="chartsColumn">
+      <div class="chart-wrapper" id="chartWrapper">
+        <div id="chart"></div>
+        <canvas id="drawCanvas"></canvas>
+      </div>
+      <div class="sub-chart-wrapper" id="subChartWrapper">
+        <div id="subChart"></div>
+      </div>
     </div>
+
     <div class="watchlist-panel" id="watchlistPanel">
-      <div class="wl-header">
-        <span>Takip Listem</span>
-        <button class="wl-add-btn" onclick="addCurrentToWatchlist()">+ Ekle</button>
+      <div class="wl-top">
+        <div class="wl-select-row">
+          <select id="listSelector" onchange="changeActiveList()"></select>
+        </div>
+        <div class="wl-actions-row">
+          <button class="wl-btn-sm wl-new-btn" onclick="createNewList()">+ Yeni Liste</button>
+          <button class="wl-btn-sm wl-del-list-btn" onclick="deleteCurrentList()">Listeyi Sil</button>
+        </div>
+        <button class="wl-add-sym-btn" onclick="addCurrentToWatchlist()">+ Aktif Sembolü Bu Listeye Ekle</button>
       </div>
       <div class="wl-items" id="wlItems"></div>
     </div>
@@ -87,6 +237,7 @@
 
   <script>
     const wrapper = document.getElementById('chartWrapper');
+    const subWrapper = document.getElementById('subChartWrapper');
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -97,50 +248,435 @@
       timeScale: { timeVisible: true, secondsVisible: false }
     });
 
+    const subChart = LightweightCharts.createChart(document.getElementById('subChart'), {
+      layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+      timeScale: { timeVisible: true, secondsVisible: false }
+    });
+
     const candleSeries = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
     const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20' });
     const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50' });
+    const ema200Series = chart.addLineSeries({ color: '#ab47bc', lineWidth: 2, title: 'EMA 200', visible: false });
     const psarSeries = chart.addLineSeries({ color: '#e91e63', lineWidth: 0, pointMarkersVisible: true, pointMarkersRadius: 2, title: 'PSAR' });
+    const bbUpperSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Üst', visible: false });
+    const bbLowerSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Alt', visible: false });
+
+    const rsiSeries = subChart.addLineSeries({ color: '#ffb74d', lineWidth: 2, title: 'RSI 14', visible: false });
+    const macdHistSeries = subChart.addHistogramSeries({ title: 'MACD Hist', visible: false });
+    const macdLineSeries = subChart.addLineSeries({ color: '#2962ff', lineWidth: 1.5, title: 'MACD', visible: false });
+    const macdSigSeries = subChart.addLineSeries({ color: '#ff9800', lineWidth: 1.5, title: 'Sinyal', visible: false });
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (range && subWrapper.classList.contains('visible')) {
+        subChart.timeScale().setVisibleLogicalRange(range);
+      }
+      renderDrawings();
+    });
+    subChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (range) chart.timeScale().setVisibleLogicalRange(range);
+    });
+
+    let lastCandles = [];
+    let customEMAs = [];
+    const customColors = ['#4caf50', '#00e676', '#ff5252', '#ffd740', '#40c4ff'];
+    let savedFormulas = [];
+
+    function toggleIndMenu() { document.getElementById('indModal').classList.toggle('open'); }
+    function toggleScreener() { document.getElementById('screenerOverlay').classList.toggle('open'); }
+
+    function renderStrategyMenu() {
+      const sel = document.getElementById('scanStrategy');
+      const prevVal = sel.value;
+      let html = `<option value="custom">✨ Özel Formül Yaz / Düzenle</option>`;
+      if (savedFormulas.length > 0) {
+        html += `<optgroup label="Kayıtlı Özel Formüllerim">`;
+        savedFormulas.forEach((f, idx) => { html += `<option value="saved_${idx}">★ ${f.name}</option>`; });
+        html += `</optgroup>`;
+      }
+      html += `
+        <optgroup label="Hazır Teknik Stratejiler">
+          <option value="psar_buy">Parabolic SAR AL (Fiyat &gt; PSAR)</option>
+          <option value="ema_bull">Yükseliş Trendi (Fiyat &gt; EMA20 &gt; EMA50)</option>
+          <option value="ema_cross_up">EMA 20 / EMA 50 Yukarı Kesişim</option>
+          <option value="rsi_oversold">RSI Aşırı Satım Bölgesi (RSI &lt; 35)</option>
+          <option value="rsi_overbought">RSI Güçlü / Aşırı Alım (RSI &gt; 70)</option>
+          <option value="macd_bull">MACD Yukarı Kesişim / Pozitif Dönüş</option>
+          <option value="bb_lower">Bollinger Alt Bandı Tepki Bölgesi</option>
+          <option value="all">Filtresiz (Tüm Verileri Göster)</option>
+        </optgroup>
+      `;
+      sel.innerHTML = html;
+      if (prevVal) sel.value = prevVal;
+      if (!sel.value) sel.value = "psar_buy";
+      onStrategyChange();
+    }
+
+    function onStrategyChange() {
+      const st = document.getElementById('scanStrategy').value;
+      const panel = document.getElementById('customFormulaPanel');
+      if (st === 'custom') {
+        panel.classList.add('visible');
+      } else if (st.startsWith('saved_')) {
+        panel.classList.add('visible');
+        const idx = parseInt(st.replace('saved_', ''));
+        if (savedFormulas[idx]) {
+          document.getElementById('savedFormulasSelect').value = idx;
+          document.getElementById('customFormulaInput').value = savedFormulas[idx].formula;
+        }
+      } else {
+        panel.classList.remove('visible');
+      }
+    }
+
+    function insertToken(token) {
+      const input = document.getElementById('customFormulaInput');
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const text = input.value;
+      const prefix = (start > 0 && text[start - 1] !== ' ') ? ' ' : '';
+      const suffix = ' ';
+      input.value = text.substring(0, start) + prefix + token + suffix + text.substring(end);
+      input.focus();
+      const newPos = start + prefix.length + token.length + suffix.length;
+      input.setSelectionRange(newPos, newPos);
+    }
+
+    async function loadSavedFormulas() {
+      try {
+        const res = await fetch('/api/formulas');
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) savedFormulas = data;
+      } catch (e) {
+        savedFormulas = [{ name: "PSAR Dönüş + RSI < 55", formula: "CROSS_UP(close, psar) and RSI(14) < 55" }];
+      }
+      renderFormulasDropdown();
+      renderStrategyMenu();
+    }
+
+    function renderFormulasDropdown() {
+      const sel = document.getElementById('savedFormulasSelect');
+      sel.innerHTML = '<option value="">-- Düzenlenecek Formülü Seçin --</option>';
+      savedFormulas.forEach((f, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.innerText = f.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function loadSelectedFormula() {
+      const idx = document.getElementById('savedFormulasSelect').value;
+      if (idx === "") return;
+      document.getElementById('customFormulaInput').value = savedFormulas[idx].formula;
+    }
+
+    async function syncFormulasToCloud() {
+      renderFormulasDropdown();
+      renderStrategyMenu();
+      await fetch('/api/formulas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ formulas: savedFormulas })
+      });
+      document.getElementById('statusText').innerText = 'Formüller buluta kaydedildi ✓';
+    }
+
+    async function saveNewFormula() {
+      const formula = document.getElementById('customFormulaInput').value.trim();
+      if (!formula) { alert("Önce formül alanına bir koşul yazın."); return; }
+      const name = prompt("Yeni formüle bir isim verin (Örn: EMA 9/21 Kesişim):");
+      if (!name || !name.trim()) return;
+      savedFormulas.push({ name: name.trim(), formula: formula });
+      await syncFormulasToCloud();
+      const newIdx = savedFormulas.length - 1;
+      document.getElementById('savedFormulasSelect').value = newIdx;
+      document.getElementById('scanStrategy').value = `saved_${newIdx}`;
+    }
+
+    async function updateSelectedFormula() {
+      const idx = document.getElementById('savedFormulasSelect').value;
+      if (idx === "") { alert("Güncellemek için önce yukarıdan kayıtlı bir formül seçin veya '+ Yeni Kaydet' kullanın."); return; }
+      const formula = document.getElementById('customFormulaInput').value.trim();
+      if (!formula) return;
+      savedFormulas[idx].formula = formula;
+      await syncFormulasToCloud();
+      document.getElementById('savedFormulasSelect').value = idx;
+      document.getElementById('scanStrategy').value = `saved_${idx}`;
+      alert(`"${savedFormulas[idx].name}" formülü güncellendi.`);
+    }
+
+    async function deleteSelectedFormula() {
+      const idx = document.getElementById('savedFormulasSelect').value;
+      if (idx === "") return;
+      if (!confirm(`"${savedFormulas[idx].name}" formülünü silmek istiyor musunuz?`)) return;
+      savedFormulas.splice(idx, 1);
+      document.getElementById('customFormulaInput').value = "";
+      await syncFormulasToCloud();
+    }
+
+    async function runScreener() {
+      const scope = document.getElementById('scanScope').value;
+      const interval = document.getElementById('scanInterval').value;
+      let strategy = document.getElementById('scanStrategy').value;
+      let customFormula = document.getElementById('customFormulaInput').value;
+
+      if (strategy.startsWith('saved_')) {
+        const idx = parseInt(strategy.replace('saved_', ''));
+        if (savedFormulas[idx]) {
+          customFormula = savedFormulas[idx].formula;
+          strategy = 'custom';
+        }
+      }
+
+      const scrBody = document.getElementById('scrBody');
+      let targetItems = [];
+      if (scope === 'active_list') {
+        targetItems = allLists[activeListName] || [];
+      } else if (scope === 'all_lists') {
+        const seen = new Set();
+        Object.values(allLists).forEach(arr => {
+          arr.forEach(item => {
+            const k = `${item.market}_${item.symbol}`;
+            if (!seen.has(k)) { seen.add(k); targetItems.push(item); }
+          });
+        });
+      } else if (scope === 'bist30') {
+        const bistList = ["THYAO","ASELS","GARAN","AKBNK","YKBNK","ISCTR","KCHOL","SAHOL","TUPRS","BIMAS","EREGL","SISE","FROTO","TOASO","TCELL","TTKOM","EKGYO","ENKAI","KOZAL","PETKM","SASA","HEKTS","ARCLK","VESTL","MGROS","PGSUS","TAVHL","DOAS","ALARK","ASTOR"];
+        targetItems = bistList.map(s => ({ market: 'BIST', symbol: s }));
+      } else if (scope === 'crypto20') {
+        const cryptoList = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"];
+        targetItems = cryptoList.map(s => ({ market: 'CRYPTO', symbol: s }));
+      }
+
+      if (targetItems.length === 0) {
+        scrBody.innerHTML = '<div class="scr-status">Seçilen listede taranacak sembol bulunamadı.</div>';
+        return;
+      }
+
+      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor, lütfen bekleyin...</div>`;
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: targetItems, interval, strategy, custom_formula: customFormula })
+        });
+        const data = await res.json();
+        if (data.error) {
+          scrBody.innerHTML = `<div class="scr-status" style="color:#ef5350;">${data.error}</div>`;
+          return;
+        }
+        const results = data.results || [];
+        if (results.length === 0) {
+          scrBody.innerHTML = '<div class="scr-status">Seçilen kritere uyan hisse veya kripto para bulunamadı.</div>';
+          return;
+        }
+
+        let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Fiyat</th><th>Değişim</th><th>RSI</th><th>Sinyal / Detay</th></tr></thead><tbody>`;
+        results.forEach(r => {
+          const chgClass = r.change >= 0 ? 'pos' : 'neg';
+          const chgSign = r.change >= 0 ? '+' : '';
+          html += `
+            <tr onclick="openFromScreener('${r.market}', '${r.symbol}', '${interval}')">
+              <td><span class="wl-badge">${r.market === 'CRYPTO' ? 'KRP' : 'BIST'}</span><strong>${r.symbol}</strong></td>
+              <td>${r.price}</td>
+              <td class="${chgClass}">${chgSign}${r.change}%</td>
+              <td>${r.rsi}</td>
+              <td style="color:#00bcd4;">${r.note}</td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+        scrBody.innerHTML = html;
+      } catch (err) {
+        scrBody.innerHTML = '<div class="scr-status">Tarama sırasında bağlantı hatası oluştu.</div>';
+      }
+    }
+
+    function openFromScreener(market, symbol, interval) {
+      document.getElementById('market').value = market;
+      document.getElementById('symbol').value = symbol;
+      document.getElementById('interval').value = interval;
+      toggleScreener();
+      loadChart();
+    }
+
+    function toggleIndicator(name) {
+      const checked = document.getElementById(`chk-${name}`).checked;
+      if (name === 'ema20') ema20Series.applyOptions({ visible: checked });
+      if (name === 'ema50') ema50Series.applyOptions({ visible: checked });
+      if (name === 'ema200') ema200Series.applyOptions({ visible: checked });
+      if (name === 'psar') psarSeries.applyOptions({ visible: checked });
+      if (name === 'bb') {
+        bbUpperSeries.applyOptions({ visible: checked });
+        bbLowerSeries.applyOptions({ visible: checked });
+      }
+    }
+
+    function toggleSubIndicator(type) {
+      const rsiChecked = document.getElementById('chk-rsi').checked;
+      const macdChecked = document.getElementById('chk-macd').checked;
+      if (type === 'rsi' && rsiChecked && macdChecked) document.getElementById('chk-macd').checked = false;
+      else if (type === 'macd' && macdChecked && rsiChecked) document.getElementById('chk-rsi').checked = false;
+
+      const showRsi = document.getElementById('chk-rsi').checked;
+      const showMacd = document.getElementById('chk-macd').checked;
+
+      rsiSeries.applyOptions({ visible: showRsi });
+      macdHistSeries.applyOptions({ visible: showMacd });
+      macdLineSeries.applyOptions({ visible: showMacd });
+      macdSigSeries.applyOptions({ visible: showMacd });
+
+      if (showRsi || showMacd) subWrapper.classList.add('visible');
+      else subWrapper.classList.remove('visible');
+      resizeCharts();
+    }
+
+    function computeEMAArray(candles, period) {
+      if (!candles.length) return [];
+      const k = 2 / (period + 1);
+      let ema = candles[0].close;
+      return candles.map(c => {
+        ema = c.close * k + ema * (1 - k);
+        return { time: c.time, value: Number(ema.toFixed(4)) };
+      });
+    }
+
+    function addCustomEMA() {
+      const len = parseInt(document.getElementById('customMaLen').value);
+      if (!len || len < 2 || len > 500) return;
+      if (customEMAs.some(m => m.period === len)) return;
+      const color = customColors[customEMAs.length % customColors.length];
+      const series = chart.addLineSeries({ color: color, lineWidth: 2, title: `EMA ${len}` });
+      series.setData(computeEMAArray(lastCandles, len));
+      customEMAs.push({ period: len, series, color });
+      renderCustomMAList();
+    }
+
+    function removeCustomEMA(period) {
+      const idx = customEMAs.findIndex(m => m.period === period);
+      if (idx > -1) {
+        chart.removeSeries(customEMAs[idx].series);
+        customEMAs.splice(idx, 1);
+        renderCustomMAList();
+      }
+    }
+
+    function renderCustomMAList() {
+      const box = document.getElementById('customMaList');
+      box.innerHTML = '';
+      customEMAs.forEach(m => {
+        const tag = document.createElement('div');
+        tag.className = 'ma-tag';
+        tag.innerHTML = `<i class="ind-dot" style="background:${m.color}"></i> EMA ${m.period} <span onclick="removeCustomEMA(${m.period})">✕</span>`;
+        box.appendChild(tag);
+      });
+    }
+
+    function resizeCharts() {
+      setTimeout(() => {
+        chart.resize(wrapper.clientWidth, wrapper.clientHeight);
+        if (subWrapper.classList.contains('visible')) {
+          subChart.resize(subWrapper.clientWidth, subWrapper.clientHeight);
+        }
+        renderDrawings();
+      }, 30);
+    }
 
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
     let mousePos = null;
     let currentKey = 'CRYPTO_BTCUSDT';
-    let watchlist = [];
+
+    let allLists = { "Genel Liste": [] };
+    let activeListName = "Genel Liste";
 
     function toggleWatchlist() {
       document.getElementById('watchlistPanel').classList.toggle('hidden');
-      setTimeout(() => {
-        chart.resize(wrapper.clientWidth, wrapper.clientHeight);
-        renderDrawings();
-      }, 50);
+      resizeCharts();
     }
 
-    async function loadWatchlist() {
+    async function loadWatchlists() {
       try {
         const res = await fetch('/api/watchlist');
-        watchlist = await res.json();
+        const data = await res.json();
+        if (data && typeof data === 'object' && Object.keys(data).length > 0) allLists = data;
       } catch (e) {
-        watchlist = [{ market: 'CRYPTO', symbol: 'BTCUSDT' }, { market: 'BIST', symbol: 'THYAO' }];
+        allLists = { "Genel Liste": [{ market: 'CRYPTO', symbol: 'BTCUSDT' }, { market: 'BIST', symbol: 'THYAO' }] };
       }
-      renderWatchlist();
+      const names = Object.keys(allLists);
+      if (!allLists[activeListName]) activeListName = names[0];
+      renderListSelector();
+      renderWatchlistItems();
     }
 
-    async function saveWatchlist() {
-      document.getElementById('statusText').innerText = 'Liste buluta kaydediliyor...';
-      await fetch('/api/watchlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ list: watchlist })
+    async function saveWatchlists() {
+      document.getElementById('statusText').innerText = 'Listeler kaydediliyor...';
+      try {
+        await fetch('/api/watchlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lists: allLists })
+        });
+        document.getElementById('statusText').innerText = 'Listeler güncellendi ✓';
+      } catch (e) {
+        document.getElementById('statusText').innerText = 'Liste kayıt hatası';
+      }
+    }
+
+    function renderListSelector() {
+      const sel = document.getElementById('listSelector');
+      sel.innerHTML = '';
+      Object.keys(allLists).forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.innerText = `${name} (${allLists[name].length})`;
+        if (name === activeListName) opt.selected = true;
+        sel.appendChild(opt);
       });
-      document.getElementById('statusText').innerText = 'Liste güncellendi ✓';
     }
 
-    function renderWatchlist() {
+    function changeActiveList() {
+      activeListName = document.getElementById('listSelector').value;
+      renderWatchlistItems();
+    }
+
+    function createNewList() {
+      const name = prompt("Yeni takip listesinin adını yazın:");
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim();
+      if (!allLists[cleanName]) {
+        allLists[cleanName] = [];
+        activeListName = cleanName;
+        saveWatchlists();
+      } else {
+        activeListName = cleanName;
+      }
+      renderListSelector();
+      renderWatchlistItems();
+    }
+
+    function deleteCurrentList() {
+      if (Object.keys(allLists).length <= 1) { alert("En az 1 takip listesi kalmalıdır."); return; }
+      if (!confirm(`"${activeListName}" listesini silmek istiyor musunuz?`)) return;
+      delete allLists[activeListName];
+      activeListName = Object.keys(allLists)[0];
+      renderListSelector();
+      renderWatchlistItems();
+      saveWatchlists();
+    }
+
+    function renderWatchlistItems() {
       const container = document.getElementById('wlItems');
       container.innerHTML = '';
-      watchlist.forEach((item, idx) => {
+      const items = allLists[activeListName] || [];
+      if (items.length === 0) {
+        container.innerHTML = '<div class="wl-empty">Bu listede sembol yok.</div>';
+        return;
+      }
+      items.forEach((item, idx) => {
         const div = document.createElement('div');
         const isCurrent = `${item.market}_${item.symbol}` === currentKey;
         div.className = 'wl-item' + (isCurrent ? ' active' : '');
@@ -159,18 +695,21 @@
       const market = document.getElementById('market').value;
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       if (!symbol) return;
-      const exists = watchlist.some(w => w.market === market && w.symbol === symbol);
-      if (!exists) {
-        watchlist.push({ market, symbol });
-        renderWatchlist();
-        saveWatchlist();
+      const items = allLists[activeListName] || [];
+      if (!items.some(w => w.market === market && w.symbol === symbol)) {
+        items.push({ market, symbol });
+        allLists[activeListName] = items;
+        renderListSelector();
+        renderWatchlistItems();
+        saveWatchlists();
       }
     }
 
     function removeFromWatchlist(index) {
-      watchlist.splice(index, 1);
-      renderWatchlist();
-      saveWatchlist();
+      allLists[activeListName].splice(index, 1);
+      renderListSelector();
+      renderWatchlistItems();
+      saveWatchlists();
     }
 
     function selectFromWatchlist(market, symbol) {
@@ -195,7 +734,7 @@
       if (btn) btn.classList.add('active');
       canvas.classList.toggle('drawing-mode', tool !== 'cursor');
       const hints = {
-        cursor: 'Grafiği parmakla/fareyle kaydırabilirsiniz',
+        cursor: 'Grafiği kaydırabilirsiniz',
         trend: 'Başlangıç ve bitiş noktasına dokunun',
         hline: 'Yatay çizgi için bir seviyeye dokunun',
         fib: 'Dip ve tepe noktasına sırayla dokunun'
@@ -358,18 +897,14 @@
       renderDrawings();
     }
 
-    chart.timeScale().subscribeVisibleTimeRangeChange(renderDrawings);
-    window.addEventListener('resize', () => {
-      chart.resize(wrapper.clientWidth, wrapper.clientHeight);
-      renderDrawings();
-    });
+    window.addEventListener('resize', resizeCharts);
 
     async function loadChart() {
       const market = document.getElementById('market').value;
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       const interval = document.getElementById('interval').value;
       currentKey = `${market}_${symbol}`;
-      renderWatchlist();
+      renderWatchlistItems();
       document.getElementById('statusText').innerText = 'Yükleniyor...';
 
       const res = await fetch(`/api/data?market=${market}&symbol=${symbol}&interval=${interval}`);
@@ -379,19 +914,38 @@
         return;
       }
 
+      lastCandles = data.candles;
       candleSeries.setData(data.candles);
       ema20Series.setData(data.ema20);
       ema50Series.setData(data.ema50);
+      ema200Series.setData(data.ema200);
       psarSeries.setData(data.psar);
-      chart.timeScale().fitContent();
+      bbUpperSeries.setData(data.bb_upper);
+      bbLowerSeries.setData(data.bb_lower);
+
+      rsiSeries.setData(data.rsi);
+      macdHistSeries.setData(data.macd_hist);
+      macdLineSeries.setData(data.macd);
+      macdSigSeries.setData(data.macd_signal);
+
+      customEMAs.forEach(m => m.series.setData(computeEMAArray(lastCandles, m.period)));
+
+      const total = data.candles.length;
+      if (total > 150) {
+        chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
+      } else {
+        chart.timeScale().fitContent();
+      }
+
       await loadSavedDrawings();
-      document.getElementById('statusText').innerText = `${symbol} hazır`;
+      document.getElementById('statusText').innerText = `${symbol} (${total} bar)`;
     }
 
     if (window.innerWidth <= 650) {
       document.getElementById('watchlistPanel').classList.add('hidden');
     }
-    loadWatchlist();
+    loadWatchlists();
+    loadSavedFormulas();
     loadChart();
   </script>
 </body>
