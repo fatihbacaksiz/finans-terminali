@@ -114,6 +114,28 @@ def handle_drawings():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+@app.route("/api/watchlist", methods=["GET", "POST"])
+def handle_watchlist():
+    default_list = [
+        {"market": "CRYPTO", "symbol": "BTCUSDT"},
+        {"market": "CRYPTO", "symbol": "ETHUSDT"},
+        {"market": "BIST", "symbol": "THYAO"},
+        {"market": "BIST", "symbol": "ASELS"}
+    ]
+    if not GSHEET_URL:
+        return jsonify(default_list) if request.method == "GET" else jsonify({"status": "no_url"})
+    try:
+        if request.method == "GET":
+            res = requests.get(GSHEET_URL, params={"key": "WATCHLIST"}, timeout=10)
+            data = res.json()
+            return jsonify(data if isinstance(data, list) and len(data) > 0 else default_list)
+        else:
+            payload = request.get_json()
+            requests.post(GSHEET_URL, json={"key": "WATCHLIST", "drawings": payload.get("list", [])}, timeout=10)
+            return jsonify({"status": "ok"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)

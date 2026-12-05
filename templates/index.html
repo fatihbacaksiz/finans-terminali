@@ -12,21 +12,35 @@
     body { margin: 0; background: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; }
     select, input, button { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
-    input#symbol { width: 105px; text-transform: uppercase; }
+    input#symbol { width: 100px; text-transform: uppercase; }
     button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
     button.primary:active { background: #1e53e5; }
-    .workspace { display: flex; height: calc(100vh - 52px); }
-    .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 8px; flex-shrink: 0; }
+    button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
+    .workspace { display: flex; height: calc(100vh - 52px); position: relative; }
+    .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 8px; flex-shrink: 0; z-index: 20; }
     .tool-btn { width: 36px; height: 36px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
     .tool-btn.active { background: #2962ff; color: #fff; }
     .chart-wrapper { position: relative; flex: 1; height: 100%; overflow: hidden; }
     #chart, #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     #drawCanvas { pointer-events: none; z-index: 10; }
     #drawCanvas.drawing-mode { pointer-events: auto; cursor: crosshair; touch-action: none; }
+    
+    /* Sağ Takip Listesi Paneli */
+    .watchlist-panel { width: 220px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 30; transition: transform 0.2s ease; }
+    .watchlist-panel.hidden { display: none; }
+    .wl-header { padding: 10px; font-size: 13px; font-weight: bold; border-bottom: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center; }
+    .wl-add-btn { background: #26a69a; border: none; padding: 4px 8px; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: bold; }
+    .wl-items { flex: 1; overflow-y: auto; }
+    .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; font-size: 13px; }
+    .wl-item:hover, .wl-item.active { background: #2a2e39; }
+    .wl-badge { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #b2b5be; margin-right: 6px; }
+    .wl-del { color: #ef5350; background: none; border: none; font-size: 14px; cursor: pointer; padding: 2px 6px; }
+
     .status-bar { font-size: 11px; color: #787b86; margin-left: auto; }
-    @media (max-width: 600px) {
+    @media (max-width: 650px) {
       .workspace { height: calc(100vh - 86px); }
       .status-bar { width: 100%; margin-left: 0; }
+      .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 230px; box-shadow: -4px 0 12px rgba(0,0,0,0.5); }
     }
   </style>
 </head>
@@ -45,6 +59,7 @@
       <option value="1wk">1H</option>
     </select>
     <button class="primary" onclick="loadChart()">Getir</button>
+    <button class="list-toggle" onclick="toggleWatchlist()">★ Liste</button>
     <span class="status-bar" id="statusText">Hazır</span>
   </div>
 
@@ -60,6 +75,13 @@
     <div class="chart-wrapper" id="chartWrapper">
       <div id="chart"></div>
       <canvas id="drawCanvas"></canvas>
+    </div>
+    <div class="watchlist-panel" id="watchlistPanel">
+      <div class="wl-header">
+        <span>Takip Listem</span>
+        <button class="wl-add-btn" onclick="addCurrentToWatchlist()">+ Ekle</button>
+      </div>
+      <div class="wl-items" id="wlItems"></div>
     </div>
   </div>
 
@@ -85,6 +107,80 @@
     let activePoints = [];
     let mousePos = null;
     let currentKey = 'CRYPTO_BTCUSDT';
+    let watchlist = [];
+
+    function toggleWatchlist() {
+      document.getElementById('watchlistPanel').classList.toggle('hidden');
+      setTimeout(() => {
+        chart.resize(wrapper.clientWidth, wrapper.clientHeight);
+        renderDrawings();
+      }, 50);
+    }
+
+    async function loadWatchlist() {
+      try {
+        const res = await fetch('/api/watchlist');
+        watchlist = await res.json();
+      } catch (e) {
+        watchlist = [{ market: 'CRYPTO', symbol: 'BTCUSDT' }, { market: 'BIST', symbol: 'THYAO' }];
+      }
+      renderWatchlist();
+    }
+
+    async function saveWatchlist() {
+      document.getElementById('statusText').innerText = 'Liste buluta kaydediliyor...';
+      await fetch('/api/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ list: watchlist })
+      });
+      document.getElementById('statusText').innerText = 'Liste güncellendi ✓';
+    }
+
+    function renderWatchlist() {
+      const container = document.getElementById('wlItems');
+      container.innerHTML = '';
+      watchlist.forEach((item, idx) => {
+        const div = document.createElement('div');
+        const isCurrent = `${item.market}_${item.symbol}` === currentKey;
+        div.className = 'wl-item' + (isCurrent ? ' active' : '');
+        div.innerHTML = `
+          <div onclick="selectFromWatchlist('${item.market}', '${item.symbol}')" style="flex:1;">
+            <span class="wl-badge">${item.market === 'CRYPTO' ? 'KRP' : 'BIST'}</span>
+            <strong>${item.symbol}</strong>
+          </div>
+          <button class="wl-del" onclick="removeFromWatchlist(${idx})">✕</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function addCurrentToWatchlist() {
+      const market = document.getElementById('market').value;
+      const symbol = document.getElementById('symbol').value.toUpperCase().trim();
+      if (!symbol) return;
+      const exists = watchlist.some(w => w.market === market && w.symbol === symbol);
+      if (!exists) {
+        watchlist.push({ market, symbol });
+        renderWatchlist();
+        saveWatchlist();
+      }
+    }
+
+    function removeFromWatchlist(index) {
+      watchlist.splice(index, 1);
+      renderWatchlist();
+      saveWatchlist();
+    }
+
+    function selectFromWatchlist(market, symbol) {
+      document.getElementById('market').value = market;
+      document.getElementById('symbol').value = symbol;
+      if (window.innerWidth <= 650) {
+        document.getElementById('watchlistPanel').classList.add('hidden');
+      }
+      loadChart();
+    }
 
     function updatePlaceholder() {
       const m = document.getElementById('market').value;
@@ -273,6 +369,7 @@
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       const interval = document.getElementById('interval').value;
       currentKey = `${market}_${symbol}`;
+      renderWatchlist();
       document.getElementById('statusText').innerText = 'Yükleniyor...';
 
       const res = await fetch(`/api/data?market=${market}&symbol=${symbol}&interval=${interval}`);
@@ -291,6 +388,10 @@
       document.getElementById('statusText').innerText = `${symbol} hazır`;
     }
 
+    if (window.innerWidth <= 650) {
+      document.getElementById('watchlistPanel').classList.add('hidden');
+    }
+    loadWatchlist();
     loadChart();
   </script>
 </body>
