@@ -5,6 +5,7 @@ import operator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Flask, render_template, request, jsonify
 import pandas as pd
+import numpy as np
 import requests
 
 app = Flask(__name__)
@@ -56,6 +57,43 @@ def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
                     ep = low[i]
                     af = min(af + af_step, max_af)
     return psar
+
+def calculate_supertrend(df, period=10, multiplier=3.0):
+    high = df["high"]
+    low = df["low"]
+    close = df["close"]
+    tr1 = high - low
+    tr2 = (high - close.shift(1)).abs()
+    tr3 = (low - close.shift(1)).abs()
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1/period, adjust=False).mean()
+
+    hl2 = (high + low) / 2.0
+    upperband = hl2 + (multiplier * atr)
+    lowerband = hl2 - (multiplier * atr)
+
+    in_uptrend = [True] * len(df)
+    st = [np.nan] * len(df)
+
+    for i in range(1, len(df)):
+        curr_close = close.iloc[i]
+        prev_upper = upperband.iloc[i - 1]
+        prev_lower = lowerband.iloc[i - 1]
+
+        if curr_close > prev_upper:
+            in_uptrend[i] = True
+        elif curr_close < prev_lower:
+            in_uptrend[i] = False
+        else:
+            in_uptrend[i] = in_uptrend[i - 1]
+            if in_uptrend[i] and lowerband.iloc[i] < prev_lower:
+                lowerband.iloc[i] = prev_lower
+            if not in_uptrend[i] and upperband.iloc[i] > prev_upper:
+                upperband.iloc[i] = prev_upper
+
+        st[i] = lowerband.iloc[i] if in_uptrend[i] else upperband.iloc[i]
+
+    return pd.Series(st, index=df.index), pd.Series(in_uptrend, index=df.index), atr
 
 def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
     now = int(time.time())
@@ -219,17 +257,14 @@ def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=10000)
     sym = symbol.upper().strip()
     m = market_hint.upper().strip()
 
-    # 1. Kripto (USDT, BUSD veya açıkça CRYPTO seçiliyse)
     if m == "CRYPTO" or sym.endswith("USDT") or sym.endswith("BUSD") or sym.endswith("-USDT"):
         return get_crypto_data(sym, interval, target_bars)
 
-    # 2. Evrensel Gram Kıymetli Maden Kuralı (...TRYG veya ...TRY)
     if (sym.endswith("TRYG") or sym.endswith("TRY")) and len(sym) in [6, 7]:
         prefix = sym[:3]
         if prefix in GRAM_COMMODITIES:
             return get_gram_metal_data(prefix, interval, target_bars)
 
-    # 3. Ons Kıymetli Maden Kısayolları (XAUUSD, XAGUSD, XPTUSD, XPDUSD)
     if sym.endswith("USD") and len(sym) == 6 and sym[:3] in GRAM_COMMODITIES:
         ons_ticker, _ = GRAM_COMMODITIES[sym[:3]]
         df = fetch_yahoo_raw(ons_ticker, interval, target_bars)
@@ -238,19 +273,16 @@ def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=10000)
         if not df.empty:
             return df
 
-    # 4. Evrensel 6 Harfli Döviz Pariteleri (USDTRY, EURTRY, GBPUSD, USDJPY vb.)
     if len(sym) == 6 and sym[:3] in CURRENCY_CODES and sym[3:] in CURRENCY_CODES:
         df = fetch_yahoo_raw(f"{sym}=X", interval, target_bars)
         if not df.empty:
             return df
 
-    # 5. Doğrudan Yahoo/Global Borsa Kodu (İçinde =, ., -, ^ geçenler: HG=F, NG=F, AAPL, THYAO.IS, ^IXIC)
     if any(ch in sym for ch in ["=", ".", "-", "^"]) or m == "GLOBAL":
         df = fetch_yahoo_raw(sym, interval, target_bars)
         if not df.empty:
             return df
 
-    # 6. Varsayılan: Önce BIST (.IS) dene, bulunamazsa Global Hisse/Endeks olarak doğrudan dene
     df_bist = fetch_yahoo_raw(f"{sym}.IS", interval, target_bars)
     if not df_bist.empty:
         return df_bist
@@ -265,19 +297,42 @@ def compute_indicators(df):
     df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
     df["ema50"] = df["close"].ewm(span=50, adjust=False).mean()
     df["ema200"] = df["close"].ewm(span=200, adjust=False).mean()
+    df["sma50"] = df["close"].rolling(window=50).mean()
+    df["sma200"] = df["close"].rolling(window=200).mean()
     df["psar"] = calculate_psar(df["high"].tolist(), df["low"].tolist(), df["close"].tolist())
 
+    # SuperTrend & ATR
+    st_val, st_bull, atr_val = calculate_supertrend(df, period=10, multiplier=3.0)
+    df["supertrend"] = st_val
+    df["st_bull"] = st_bull
+    df["atr"] = atr_val
+
+    # VWAP (Kümülatif / Kayar 20 bar hacim ağırlıklı ortalama)
+    tp = (df["high"] + df["low"] + df["close"]) / 3.0
+    vol = df["volume"].replace(0, 1.0)
+    df["vwap"] = (tp * vol).rolling(window=20, min_periods=1).sum() / vol.rolling(window=20, min_periods=1).sum()
+
+    # Bollinger Bantları
     sma20 = df["close"].rolling(window=20).mean()
     std20 = df["close"].rolling(window=20).std()
     df["bb_upper"] = sma20 + (2 * std20)
     df["bb_lower"] = sma20 - (2 * std20)
 
+    # RSI (14)
     delta = df["close"].diff()
     gain = (delta.where(delta > 0, 0)).ewm(alpha=1/14, adjust=False).mean()
     loss = (-delta.where(delta < 0, 0)).ewm(alpha=1/14, adjust=False).mean()
     rs = gain / loss.replace(0, 1e-10)
     df["rsi"] = 100 - (100 / (1 + rs))
 
+    # Stokastik RSI (14, 3, 3)
+    rsi_min = df["rsi"].rolling(14).min()
+    rsi_max = df["rsi"].rolling(14).max()
+    stoch_raw = ((df["rsi"] - rsi_min) / (rsi_max - rsi_min).replace(0, 1e-10)) * 100.0
+    df["stoch_k"] = stoch_raw.rolling(3).mean()
+    df["stoch_d"] = df["stoch_k"].rolling(3).mean()
+
+    # MACD (12, 26, 9)
     ema12 = df["close"].ewm(span=12, adjust=False).mean()
     ema26 = df["close"].ewm(span=26, adjust=False).mean()
     df["macd"] = ema12 - ema26
@@ -347,6 +402,10 @@ def eval_series_formula(expr_str, df):
             return df["close"].rolling(window=period).mean() - mult * df["close"].rolling(window=period).std()
         if fn == "PSAR":
             return df["psar"]
+        if fn == "SUPERTREND":
+            return df["supertrend"]
+        if fn == "VWAP":
+            return df["vwap"]
         if fn == "MACD":
             return df["macd"]
         if fn == "MACD_SIGNAL":
@@ -428,7 +487,6 @@ def api_search():
     results = []
     q_up = q.upper()
 
-    # 1. Yerel Gram, Ons, Parite ve Temel Emtia Eşleşmeleri
     local_catalog = [
         {"symbol": "XAUUSD", "name": "Ons Altın (USD)", "type": "EMTIA", "keys": ["XAU", "ALTIN", "GOLD", "ONS"]},
         {"symbol": "XAUTRYG", "name": "Gram Altın (TL) - Spot Hesaplama", "type": "EMTIA", "keys": ["XAU", "ALTIN", "GRAM"]},
@@ -456,7 +514,6 @@ def api_search():
         if sym_match or key_match:
             results.append({"symbol": item["symbol"], "name": item["name"], "type": item["type"]})
 
-    # Türkçe terimleri Yahoo Finance canlı aramasına çevir
     tr_to_en = {
         "BAKIR": "Copper", "PETROL": "Crude Oil", "BRENT": "Brent Crude",
         "DOĞALGAZ": "Natural Gas", "DOGALGAZ": "Natural Gas",
@@ -467,7 +524,6 @@ def api_search():
     }
     search_term = tr_to_en.get(q_up, q)
 
-    # 2. Yahoo Finance Canlı Arama (Diğer tüm hisseler, emtialar, ETF'ler ve dünya endeksleri)
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         res = requests.get(
@@ -504,7 +560,6 @@ def api_search():
     except Exception:
         pass
 
-    # 3. Popüler Kripto Paralar
     crypto_popular = [
         ("BTCUSDT", "Bitcoin / Tether"), ("ETHUSDT", "Ethereum / Tether"),
         ("SOLUSDT", "Solana / Tether"), ("XRPUSDT", "Ripple / Tether"),
@@ -533,6 +588,15 @@ def api_data():
         def to_series(col, digits=4):
             return [{"time": int(r.time), "value": round(getattr(r, col), digits)} for r in df.itertuples() if pd.notna(getattr(r, col))]
 
+        supertrend_series = []
+        for r in df.itertuples():
+            if pd.notna(r.supertrend):
+                supertrend_series.append({
+                    "time": int(r.time),
+                    "value": round(r.supertrend, 4),
+                    "color": "#26a69a" if r.st_bull else "#ef5350"
+                })
+
         candles = df[["time", "open", "high", "low", "close"]].to_dict(orient="records")
         macd_hist = [
             {"time": int(r.time), "value": round(r.macd_hist, 4), "color": "#26a69a" if r.macd_hist >= 0 else "#ef5350"}
@@ -544,10 +608,17 @@ def api_data():
             "ema20": to_series("ema20"),
             "ema50": to_series("ema50"),
             "ema200": to_series("ema200"),
+            "sma50": to_series("sma50"),
+            "sma200": to_series("sma200"),
+            "vwap": to_series("vwap"),
+            "supertrend": supertrend_series,
             "psar": to_series("psar"),
             "bb_upper": to_series("bb_upper"),
             "bb_lower": to_series("bb_lower"),
             "rsi": to_series("rsi", 2),
+            "stoch_k": to_series("stoch_k", 2),
+            "stoch_d": to_series("stoch_d", 2),
+            "atr": to_series("atr", 4),
             "macd": to_series("macd"),
             "macd_signal": to_series("macd_signal"),
             "macd_hist": macd_hist,
@@ -588,6 +659,11 @@ def evaluate_symbol(item, interval, strategy, custom_formula=""):
                 fresh = pd.notna(prev["psar"]) and prev["close"] <= prev["psar"]
                 matched = True
                 note = "Yeni PSAR AL Kesişimi!" if fresh else f"PSAR Destek: {round(curr['psar'], 2)}"
+        elif strategy == "supertrend_buy":
+            if bool(curr["st_bull"]):
+                fresh = not bool(prev["st_bull"])
+                matched = True
+                note = "Yeni SuperTrend AL!" if fresh else f"SuperTrend Destek: {round(curr['supertrend'], 2)}"
         elif strategy == "ema_bull":
             if curr["ema20"] > curr["ema50"] and curr["close"] > curr["ema20"]:
                 matched = True
@@ -682,6 +758,22 @@ def handle_formulas():
         else:
             payload = request.get_json()
             requests.post(GSHEET_URL, json={"key": "CUSTOM_FORMULAS", "drawings": payload.get("formulas", [])}, timeout=10)
+            return jsonify({"status": "ok"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/alerts", methods=["GET", "POST"])
+def handle_alerts():
+    if not GSHEET_URL:
+        return jsonify([]) if request.method == "GET" else jsonify({"status": "no_url"})
+    try:
+        if request.method == "GET":
+            res = requests.get(GSHEET_URL, params={"key": "ALERTS_V1"}, timeout=10)
+            data = res.json()
+            return jsonify(data if isinstance(data, list) else [])
+        else:
+            payload = request.get_json()
+            requests.post(GSHEET_URL, json={"key": "ALERTS_V1", "drawings": payload.get("alerts", [])}, timeout=10)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
