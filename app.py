@@ -48,6 +48,69 @@ def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
                     af = min(af + af_step, max_af)
     return psar
 
+def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
+    now = int(time.time())
+    if interval == "15m":
+        yh_interval = "15m"
+        period1 = now - (59 * 86400)
+    elif interval in ["1h", "4h"]:
+        yh_interval = "1h"
+        period1 = now - (720 * 86400)
+    elif interval == "1wk":
+        yh_interval = "1wk"
+        period1 = 631152000 if target_bars > 300 else now - (3 * 365 * 86400)
+    else:
+        yh_interval = "1d"
+        period1 = 631152000 if target_bars > 300 else now - (365 * 86400)
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    }
+    params = {
+        "period1": period1,
+        "period2": now,
+        "interval": yh_interval,
+        "includePrePost": "false"
+    }
+
+    for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
+        try:
+            url = f"https://{host}/v8/finance/chart/{ticker}"
+            res = requests.get(url, params=params, headers=headers, timeout=10).json()
+            chart_data = res.get("chart", {}).get("result")
+            if not chart_data:
+                continue
+            result = chart_data[0]
+            timestamps = result.get("timestamp", [])
+            quote = result.get("indicators", {}).get("quote", [{}])[0]
+            if not timestamps:
+                continue
+
+            df = pd.DataFrame({
+                "time": timestamps,
+                "open": quote.get("open"),
+                "high": quote.get("high"),
+                "low": quote.get("low"),
+                "close": quote.get("close"),
+                "volume": quote.get("volume")
+            }).dropna(subset=["open", "high", "low", "close"])
+
+            df["time"] = df["time"].astype(int)
+            for col in ["open", "high", "low", "close"]:
+                df[col] = df[col].astype(float)
+            df["volume"] = df["volume"].fillna(0).astype(float)
+
+            if yh_interval in ["1d", "1wk"]:
+                df["day_key"] = df["time"] // 86400
+                df = df.drop_duplicates(subset=["day_key"], keep="last").drop(columns=["day_key"])
+
+            df = df.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
+            if len(df) > 1:
+                return df
+        except Exception:
+            continue
+    return pd.DataFrame()
+
 def get_crypto_data(symbol, interval="1d", target_bars=10000):
     sym = symbol.upper().replace("-", "").strip()
     base = sym.replace("USDT", "").replace("USD", "") or "BTC"
@@ -109,72 +172,82 @@ def get_crypto_data(symbol, interval="1d", target_bars=10000):
         df[col] = df[col].astype(float)
     return df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time").reset_index(drop=True)
 
+def get_forex_commodity_data(symbol, interval="1d", target_bars=10000):
+    sym = symbol.upper().strip()
+
+    # Gram Altın (TL): Ons Altın (GC=F) * USDTRY / 31.1034768
+    if sym in ["XAUTRYG", "GRAMALTIN", "GAUTRY", "XAUTRY"]:
+        df_xau = fetch_yahoo_raw("GC=F", interval, target_bars)
+        df_try = fetch_yahoo_raw("USDTRY=X", interval, target_bars)
+        if df_xau.empty or df_try.empty:
+            raise ValueError("Gram altın hesaplaması için Ons veya USDTRY verisi alınamadı.")
+
+        if interval in ["1d", "1wk"]:
+            df_xau["mkey"] = df_xau["time"] // 86400
+            df_try["mkey"] = df_try["time"] // 86400
+        else:
+            df_xau["mkey"] = df_xau["time"] // 900
+            df_try["mkey"] = df_try["time"] // 900
+
+        merged = pd.merge(
+            df_xau,
+            df_try[["mkey", "open", "high", "low", "close"]],
+            on="mkey",
+            suffixes=("_xau", "_try")
+        )
+        if merged.empty:
+            raise ValueError("Gram altın zaman serileri eşleştirilemedi.")
+
+        gram_factor = 31.1034768
+        df_out = pd.DataFrame({
+            "time": merged["time"],
+            "open": (merged["open_xau"] * merged["open_try"]) / gram_factor,
+            "high": (merged["high_xau"] * merged["high_try"]) / gram_factor,
+            "low": (merged["low_xau"] * merged["low_try"]) / gram_factor,
+            "close": (merged["close_xau"] * merged["close_try"]) / gram_factor,
+            "volume": merged["volume"]
+        })
+        return df_out.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
+
+    # Ons Altın / Gümüş / Petrol / Pariteler
+    alias_map = {
+        "XAUUSD": "GC=F",
+        "ONSALTIN": "GC=F",
+        "XAGUSD": "SI=F",
+        "BRENT": "BZ=F",
+        "WTI": "CL=F",
+        "DXY": "DX-Y.NYB",
+        "XU100": "XU100.IS"
+    }
+    if sym in alias_map:
+        ticker = alias_map[sym]
+    elif sym.endswith("=X") or sym.endswith("=F") or sym.startswith("^"):
+        ticker = sym
+    else:
+        ticker = f"{sym}=X"
+
+    df = fetch_yahoo_raw(ticker, interval, target_bars)
+    if df.empty and sym == "XAUUSD":
+        df = fetch_yahoo_raw("XAUUSD=X", interval, target_bars)
+    if df.empty:
+        raise ValueError(f"Emtia/Döviz verisi alınamadı: {sym}")
+    return df
+
 def get_bist_data(symbol, interval="1d", target_bars=10000):
     clean_sym = symbol.upper().strip()
     ticker = clean_sym if clean_sym.endswith(".IS") else f"{clean_sym}.IS"
+    df = fetch_yahoo_raw(ticker, interval, target_bars)
+    if df.empty:
+        raise ValueError(f"BIST verisi alınamadı: {ticker}")
+    return df
 
-    now = int(time.time())
-    if interval == "15m":
-        yh_interval = "15m"
-        period1 = now - (59 * 86400)
-    elif interval in ["1h", "4h"]:
-        yh_interval = "1h"
-        period1 = now - (720 * 86400)
-    elif interval == "1wk":
-        yh_interval = "1wk"
-        period1 = 631152000 if target_bars > 300 else now - (3 * 365 * 86400)
-    else:
-        yh_interval = "1d"
-        period1 = 631152000 if target_bars > 300 else now - (365 * 86400)
-
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    }
-    params = {
-        "period1": period1,
-        "period2": now,
-        "interval": yh_interval,
-        "includePrePost": "false"
-    }
-
-    for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
-        try:
-            url = f"https://{host}/v8/finance/chart/{ticker}"
-            res = requests.get(url, params=params, headers=headers, timeout=10).json()
-            chart_data = res.get("chart", {}).get("result")
-            if not chart_data:
-                continue
-            result = chart_data[0]
-            timestamps = result.get("timestamp", [])
-            quote = result.get("indicators", {}).get("quote", [{}])[0]
-            if not timestamps:
-                continue
-
-            df = pd.DataFrame({
-                "time": timestamps,
-                "open": quote.get("open"),
-                "high": quote.get("high"),
-                "low": quote.get("low"),
-                "close": quote.get("close"),
-                "volume": quote.get("volume")
-            }).dropna(subset=["open", "high", "low", "close"])
-
-            df["time"] = df["time"].astype(int)
-            for col in ["open", "high", "low", "close"]:
-                df[col] = df[col].astype(float)
-            df["volume"] = df["volume"].fillna(0).astype(float)
-
-            if yh_interval in ["1d", "1wk"]:
-                df["day_key"] = df["time"] // 86400
-                df = df.drop_duplicates(subset=["day_key"], keep="last").drop(columns=["day_key"])
-
-            df = df.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
-            if len(df) > 1:
-                return df
-        except Exception:
-            continue
-
-    raise ValueError(f"BIST verisi alinamadi: {ticker}")
+def fetch_market_df(market, symbol, interval="1d", target_bars=10000):
+    m = market.upper()
+    if m == "CRYPTO":
+        return get_crypto_data(symbol, interval, target_bars)
+    if m == "FOREX":
+        return get_forex_commodity_data(symbol, interval, target_bars)
+    return get_bist_data(symbol, interval, target_bars)
 
 def compute_indicators(df):
     df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
@@ -341,7 +414,7 @@ def api_data():
     interval = request.args.get("interval", "1d")
 
     try:
-        df = get_crypto_data(symbol, interval, target_bars=10000) if market == "CRYPTO" else get_bist_data(symbol, interval, target_bars=10000)
+        df = fetch_market_df(market, symbol, interval, target_bars=10000)
         if df.empty or len(df) < 2:
             return jsonify({"error": "Yeterli mum verisi bulunamadi"}), 404
 
@@ -379,7 +452,7 @@ def evaluate_symbol(item, interval, strategy, custom_formula=""):
     if not symbol:
         return None
     try:
-        df = get_crypto_data(symbol, interval, target_bars=250) if market == "CRYPTO" else get_bist_data(symbol, interval, target_bars=250)
+        df = fetch_market_df(market, symbol, interval, target_bars=250)
         if df.empty or len(df) < 30:
             return None
         df = compute_indicators(df)
@@ -524,11 +597,9 @@ def handle_watchlist():
     default_lists = {
         "Genel Liste": [
             {"market": "CRYPTO", "symbol": "BTCUSDT"},
-            {"market": "BIST", "symbol": "THYAO"}
-        ],
-        "BIST Takip": [
-            {"market": "BIST", "symbol": "ASELS"},
-            {"market": "BIST", "symbol": "GARAN"}
+            {"market": "BIST", "symbol": "THYAO"},
+            {"market": "FOREX", "symbol": "XAUUSD"},
+            {"market": "FOREX", "symbol": "XAUTRYG"}
         ]
     }
     if not GSHEET_URL:
