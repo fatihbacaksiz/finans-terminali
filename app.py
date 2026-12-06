@@ -11,6 +11,16 @@ import requests
 app = Flask(__name__)
 GSHEET_URL = os.environ.get("GSHEET_URL", "").strip()
 
+# --- AKILLI BELLEK ÖNBELLEĞİ (TTL CACHE) ---
+MARKET_CACHE = {}
+
+def get_cache_ttl(interval):
+    if interval == "15m":
+        return 30
+    if interval in ["1h", "4h"]:
+        return 120
+    return 300
+
 GRAM_COMMODITIES = {
     "XAU": ("GC=F", "Gram Altın (TL)"),
     "XAG": ("SI=F", "Gram Gümüş (TL)"),
@@ -43,7 +53,7 @@ def fetch_live_bist_all(force=False):
                 "range": [0, 1000]
             },
             headers=headers,
-            timeout=10
+            timeout=8
         ).json()
         for row in res.get("data", []):
             s = row.get("s", "")
@@ -60,7 +70,7 @@ def fetch_live_bist_all(force=False):
             res = requests.get(
                 "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseSenetleri",
                 headers=headers,
-                timeout=10
+                timeout=8
             ).json()
             for item in res.get("value", []):
                 code = str(item.get("HisseKodu", "")).strip().upper()
@@ -152,20 +162,20 @@ def calculate_supertrend(df, period=10, multiplier=3.0):
 
     return pd.Series(st, index=df.index), pd.Series(in_uptrend, index=df.index), atr
 
-def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
+def fetch_yahoo_raw(ticker, interval="1d", target_bars=1500):
     now = int(time.time())
     if interval == "15m":
         yh_interval = "15m"
         period1 = now - (59 * 86400)
     elif interval in ["1h", "4h"]:
         yh_interval = "1h"
-        period1 = now - (720 * 86400)
+        period1 = now - (365 * 86400)
     elif interval == "1wk":
         yh_interval = "1wk"
-        period1 = 631152000 if target_bars > 300 else now - (3 * 365 * 86400)
+        period1 = now - (10 * 365 * 86400) if target_bars > 300 else now - (3 * 365 * 86400)
     else:
         yh_interval = "1d"
-        period1 = 631152000 if target_bars > 300 else now - (365 * 86400)
+        period1 = now - (6 * 365 * 86400) if target_bars > 300 else now - (365 * 86400)
 
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -180,7 +190,7 @@ def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
     for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
         try:
             url = f"https://{host}/v8/finance/chart/{ticker}"
-            res = requests.get(url, params=params, headers=headers, timeout=10).json()
+            res = requests.get(url, params=params, headers=headers, timeout=8).json()
             chart_data = res.get("chart", {}).get("result")
             if not chart_data:
                 continue
@@ -215,46 +225,30 @@ def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
             continue
     return pd.DataFrame()
 
-def get_crypto_data(symbol, interval="1d", target_bars=10000):
+def get_crypto_data(symbol, interval="1d", target_bars=1500):
     sym = symbol.upper().replace("-", "").strip()
     base = sym.replace("USDT", "").replace("BUSD", "") or "BTC"
     kucoin_sym = f"{base}-USDT"
     kucoin_map = {"15m": "15min", "1h": "1hour", "4h": "4hour", "1d": "1day", "1wk": "1week"}
     kc_type = kucoin_map.get(interval, "1day")
 
-    all_rows = []
-    end_at = int(time.time())
-    max_loops = 1 if target_bars <= 1500 else 8
-
-    for _ in range(max_loops):
-        if len(all_rows) >= target_bars:
-            break
-        try:
-            res = requests.get(
-                "https://api.kucoin.com/api/v1/market/candles",
-                params={"type": kc_type, "symbol": kucoin_sym, "endAt": end_at},
-                timeout=8
-            ).json()
-            rows = res.get("data", [])
-            if not rows:
-                break
-            all_rows.extend(rows)
-            oldest_ts = int(rows[-1][0])
-            if oldest_ts >= end_at:
-                break
-            end_at = oldest_ts - 1
-            if len(rows) < 100:
-                break
-        except Exception:
-            break
-
-    if len(all_rows) > 5:
-        df = pd.DataFrame(all_rows, columns=["time", "open", "close", "high", "low", "volume", "turnover"])
-        df["time"] = df["time"].astype(int)
-        for col in ["open", "high", "low", "close", "volume"]:
-            df[col] = df[col].astype(float)
-        df = df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time")
-        return df.tail(target_bars).reset_index(drop=True)
+    # KuCoin tek istekte 1500 bar döndürür (8 turluk gecikme kaldırıldı)
+    try:
+        res = requests.get(
+            "https://api.kucoin.com/api/v1/market/candles",
+            params={"type": kc_type, "symbol": kucoin_sym},
+            timeout=7
+        ).json()
+        rows = res.get("data", [])
+        if len(rows) > 5:
+            df = pd.DataFrame(rows, columns=["time", "open", "close", "high", "low", "volume", "turnover"])
+            df["time"] = df["time"].astype(int)
+            for col in ["open", "high", "low", "close", "volume"]:
+                df[col] = df[col].astype(float)
+            df = df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time")
+            return df.tail(target_bars).reset_index(drop=True)
+    except Exception:
+        pass
 
     kraken_base = "XBT" if base == "BTC" else base
     kraken_pair = f"{kraken_base}USD"
@@ -262,8 +256,8 @@ def get_crypto_data(symbol, interval="1d", target_bars=10000):
     kr_int = kraken_map.get(interval, 1440)
     res = requests.get(
         "https://api.kraken.com/0/public/OHLC",
-        params={"pair": kraken_pair, "interval": kr_int, "since": 0},
-        timeout=8
+        params={"pair": kraken_pair, "interval": kr_int},
+        timeout=7
     ).json()
     result = res.get("result", {})
     pair_keys = [k for k in result.keys() if k != "last"]
@@ -276,10 +270,14 @@ def get_crypto_data(symbol, interval="1d", target_bars=10000):
         df[col] = df[col].astype(float)
     return df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time").reset_index(drop=True)
 
-def get_gram_metal_data(metal_code, interval="1d", target_bars=10000):
+def get_gram_metal_data(metal_code, interval="1d", target_bars=1500):
     ons_ticker, label = GRAM_COMMODITIES[metal_code]
-    df_ons = fetch_yahoo_raw(ons_ticker, interval, target_bars)
-    df_try = fetch_yahoo_raw("USDTRY=X", interval, target_bars)
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        f_ons = ex.submit(fetch_yahoo_raw, ons_ticker, interval, target_bars)
+        f_try = ex.submit(fetch_yahoo_raw, "USDTRY=X", interval, target_bars)
+        df_ons = f_ons.result()
+        df_try = f_try.result()
+
     if df_ons.empty or df_try.empty:
         raise ValueError(f"{label} hesaplaması için Ons veya USDTRY verisi alınamadı.")
 
@@ -310,45 +308,44 @@ def get_gram_metal_data(metal_code, interval="1d", target_bars=10000):
     })
     return df_out.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
 
-def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=10000):
+def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=1500):
     sym = symbol.upper().strip()
     m = market_hint.upper().strip()
 
+    # Önbellek kontrolü
+    cache_key = f"{sym}|{interval}|{target_bars}"
+    now = time.time()
+    cached = MARKET_CACHE.get(cache_key)
+    if cached and (now - cached["ts"] < get_cache_ttl(interval)):
+        return cached["df"].copy()
+
+    df = pd.DataFrame()
     if m == "CRYPTO" or sym.endswith("USDT") or sym.endswith("BUSD") or sym.endswith("-USDT"):
-        return get_crypto_data(sym, interval, target_bars)
-
-    if (sym.endswith("TRYG") or sym.endswith("TRY")) and len(sym) in [6, 7]:
-        prefix = sym[:3]
-        if prefix in GRAM_COMMODITIES:
-            return get_gram_metal_data(prefix, interval, target_bars)
-
-    if sym.endswith("USD") and len(sym) == 6 and sym[:3] in GRAM_COMMODITIES:
+        df = get_crypto_data(sym, interval, target_bars)
+    elif (sym.endswith("TRYG") or sym.endswith("TRY")) and len(sym) in [6, 7] and sym[:3] in GRAM_COMMODITIES:
+        df = get_gram_metal_data(sym[:3], interval, target_bars)
+    elif sym.endswith("USD") and len(sym) == 6 and sym[:3] in GRAM_COMMODITIES:
         ons_ticker, _ = GRAM_COMMODITIES[sym[:3]]
         df = fetch_yahoo_raw(ons_ticker, interval, target_bars)
         if df.empty:
             df = fetch_yahoo_raw(f"{sym}=X", interval, target_bars)
-        if not df.empty:
-            return df
-
-    if len(sym) == 6 and sym[:3] in CURRENCY_CODES and sym[3:] in CURRENCY_CODES:
+    elif len(sym) == 6 and sym[:3] in CURRENCY_CODES and sym[3:] in CURRENCY_CODES:
         df = fetch_yahoo_raw(f"{sym}=X", interval, target_bars)
-        if not df.empty:
-            return df
-
-    if any(ch in sym for ch in ["=", ".", "-", "^"]) or m == "GLOBAL":
+    elif any(ch in sym for ch in ["=", ".", "-", "^"]) or m == "GLOBAL":
         df = fetch_yahoo_raw(sym, interval, target_bars)
-        if not df.empty:
-            return df
+    else:
+        df = fetch_yahoo_raw(f"{sym}.IS", interval, target_bars)
+        if df.empty:
+            df = fetch_yahoo_raw(sym, interval, target_bars)
 
-    df_bist = fetch_yahoo_raw(f"{sym}.IS", interval, target_bars)
-    if not df_bist.empty:
-        return df_bist
+    if df.empty:
+        raise ValueError(f"Veri bulunamadı: {sym}")
 
-    df_global = fetch_yahoo_raw(sym, interval, target_bars)
-    if not df_global.empty:
-        return df_global
-
-    raise ValueError(f"Veri bulunamadı: {sym}")
+    # Bellek şişmesini önlemek için en fazla 150 kayıt tut
+    if len(MARKET_CACHE) > 150:
+        MARKET_CACHE.clear()
+    MARKET_CACHE[cache_key] = {"ts": now, "df": df.copy()}
+    return df
 
 def compute_indicators(df):
     df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
@@ -673,7 +670,7 @@ def api_search():
             "https://query2.finance.yahoo.com/v1/finance/search",
             params={"q": search_term, "quotesCount": 12, "newsCount": 0},
             headers=headers,
-            timeout=5
+            timeout=4
         ).json()
         for quote in res.get("quotes", []):
             sym = quote.get("symbol", "")
@@ -722,7 +719,7 @@ def api_data():
     interval = request.args.get("interval", "1d")
 
     try:
-        df = fetch_universal_df(symbol, market, interval, target_bars=10000)
+        df = fetch_universal_df(symbol, market, interval, target_bars=1500)
         if df.empty or len(df) < 2:
             return jsonify({"error": "Yeterli mum verisi bulunamadi"}), 404
 
@@ -902,7 +899,7 @@ def api_custom_indicator_eval():
     if not formula:
         return jsonify({"error": "Formül boş olamaz"}), 400
     try:
-        df = fetch_universal_df(symbol, "", interval, target_bars=10000)
+        df = fetch_universal_df(symbol, "", interval, target_bars=1500)
         df = compute_indicators(df)
         series = compute_custom_indicator_series(formula, df)
         points = [
@@ -919,12 +916,12 @@ def handle_custom_indicators():
         return jsonify([]) if request.method == "GET" else jsonify({"status": "no_url"})
     try:
         if request.method == "GET":
-            res = requests.get(GSHEET_URL, params={"key": "CUSTOM_INDICATORS"}, timeout=10)
+            res = requests.get(GSHEET_URL, params={"key": "CUSTOM_INDICATORS"}, timeout=8)
             data = res.json()
             return jsonify(data if isinstance(data, list) else [])
         else:
             payload = request.get_json()
-            requests.post(GSHEET_URL, json={"key": "CUSTOM_INDICATORS", "drawings": payload.get("indicators", [])}, timeout=10)
+            requests.post(GSHEET_URL, json={"key": "CUSTOM_INDICATORS", "drawings": payload.get("indicators", [])}, timeout=8)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -940,12 +937,12 @@ def handle_formulas():
         return jsonify(default_formulas) if request.method == "GET" else jsonify({"status": "no_url"})
     try:
         if request.method == "GET":
-            res = requests.get(GSHEET_URL, params={"key": "CUSTOM_FORMULAS"}, timeout=10)
+            res = requests.get(GSHEET_URL, params={"key": "CUSTOM_FORMULAS"}, timeout=8)
             data = res.json()
             return jsonify(data if isinstance(data, list) and len(data) > 0 else default_formulas)
         else:
             payload = request.get_json()
-            requests.post(GSHEET_URL, json={"key": "CUSTOM_FORMULAS", "drawings": payload.get("formulas", [])}, timeout=10)
+            requests.post(GSHEET_URL, json={"key": "CUSTOM_FORMULAS", "drawings": payload.get("formulas", [])}, timeout=8)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -956,12 +953,12 @@ def handle_alerts():
         return jsonify([]) if request.method == "GET" else jsonify({"status": "no_url"})
     try:
         if request.method == "GET":
-            res = requests.get(GSHEET_URL, params={"key": "ALERTS_V1"}, timeout=10)
+            res = requests.get(GSHEET_URL, params={"key": "ALERTS_V1"}, timeout=8)
             data = res.json()
             return jsonify(data if isinstance(data, list) else [])
         else:
             payload = request.get_json()
-            requests.post(GSHEET_URL, json={"key": "ALERTS_V1", "drawings": payload.get("alerts", [])}, timeout=10)
+            requests.post(GSHEET_URL, json={"key": "ALERTS_V1", "drawings": payload.get("alerts", [])}, timeout=8)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -973,11 +970,11 @@ def handle_drawings():
     try:
         if request.method == "GET":
             key = request.args.get("key", "")
-            res = requests.get(GSHEET_URL, params={"key": key}, timeout=10)
+            res = requests.get(GSHEET_URL, params={"key": key}, timeout=8)
             return jsonify(res.json())
         else:
             payload = request.get_json()
-            res = requests.post(GSHEET_URL, json=payload, timeout=10)
+            res = requests.post(GSHEET_URL, json=payload, timeout=8)
             return jsonify(res.json())
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -1000,7 +997,7 @@ def handle_watchlist():
         return jsonify(default_lists) if request.method == "GET" else jsonify({"status": "no_url"})
     try:
         if request.method == "GET":
-            res = requests.get(GSHEET_URL, params={"key": "WATCHLISTS_V2"}, timeout=10)
+            res = requests.get(GSHEET_URL, params={"key": "WATCHLISTS_V2"}, timeout=8)
             data = res.json()
             if isinstance(data, dict) and len(data) > 0:
                 if bist_items:
@@ -1012,7 +1009,7 @@ def handle_watchlist():
             lists_to_save = dict(payload.get("lists", {}))
             if "BIST Tüm" in lists_to_save and len(lists_to_save["BIST Tüm"]) > 100:
                 del lists_to_save["BIST Tüm"]
-            requests.post(GSHEET_URL, json={"key": "WATCHLISTS_V2", "drawings": lists_to_save}, timeout=10)
+            requests.post(GSHEET_URL, json={"key": "WATCHLISTS_V2", "drawings": lists_to_save}, timeout=8)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

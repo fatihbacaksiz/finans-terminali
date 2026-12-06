@@ -27,7 +27,8 @@
     button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
     button.fx-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #00bcd4; }
     button.scan-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #4caf50; }
-    button.alert-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ff9800; }
+    button.alert-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ff9800; position: relative; }
+    button.alert-btn.has-ring { border-color: #ef5350; color: #ffeb3b; }
     button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
     
     .ind-modal { position: absolute; top: 52px; left: 10px; width: 295px; max-height: 82vh; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
@@ -82,6 +83,11 @@
     .neg { color: #ef5350; font-weight: bold; }
     .scr-status { padding: 24px; text-align: center; color: #b2b5be; font-size: 13px; }
     
+    /* Çalan Alarmlar Vurgu Kutusu */
+    .triggered-section-header { padding: 10px 14px; background: rgba(239, 83, 80, 0.16); border-bottom: 1px solid #ef5350; color: #ff8a80; font-weight: bold; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .waiting-section-header { padding: 9px 14px; background: #171b26; border-bottom: 1px solid #2a2e39; color: #787b86; font-weight: bold; font-size: 12px; text-transform: uppercase; }
+    .tr-triggered-row { background: rgba(239, 83, 80, 0.08); }
+
     .workspace { display: flex; height: calc(100vh - 52px); position: relative; }
     .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 4px; flex-shrink: 0; z-index: 20; overflow-y: auto; }
     .tool-btn { width: 36px; height: 34px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
@@ -159,8 +165,8 @@
     <button class="primary" onclick="closeSearchDropdown(); loadChart();">Getir</button>
     <button class="fx-btn" onclick="toggleIndMenu()">fx Göstergeler</button>
     <button class="scan-btn" onclick="toggleScreener()">🔍 Tarayıcı</button>
-    <button class="alert-btn" onclick="toggleAlertsModal()">🔔 Alarmlar (<span id="alertCount">0</span>)</button>
-    <button class="list-toggle" onclick="toggleWatchlist()">★ Listelerim</button>
+    <button class="alert-btn" id="btnAlertsTop" onclick="toggleAlertsModal()">🔔 Alarmlar (<span id="alertCount">0</span>)</button>
+    <button class="list-toggle" onclick="toggleWatchlist()" title="Boşluk (Space) tuşu ile listede sonraki hisseye geçebilirsiniz">★ Listelerim</button>
     <span class="status-bar" id="statusText">Hazır</span>
   </div>
 
@@ -346,7 +352,7 @@
           <button class="wl-btn-sm wl-del-list-btn" onclick="deleteCurrentList()">Sil</button>
         </div>
         <button class="wl-add-sym-btn" onclick="addCurrentToWatchlist()">+ Aktif Sembolü Bu Listeye Ekle</button>
-        <input type="text" id="wlFilterInput" class="wl-filter-input" placeholder="Liste içinde ara..." oninput="renderWatchlistItems()">
+        <input type="text" id="wlFilterInput" class="wl-filter-input" placeholder="Liste içinde ara... (Space: Sonraki)" oninput="renderWatchlistItems()">
       </div>
       <div class="wl-items" id="wlItems"></div>
     </div>
@@ -581,6 +587,7 @@
       else valInput.placeholder = 'Hedef Fiyat';
     }
 
+    // --- ALARM YÖNETİMİ VE KAPALIYKEN GERÇEKLEŞEN ALARMLARI YAKALAMA ---
     async function loadAlerts() {
       try {
         const res = await fetch('/api/alerts');
@@ -588,6 +595,7 @@
         activeAlerts = Array.isArray(data) ? data : [];
       } catch (e) { activeAlerts = []; }
       updateAlertBadge();
+      await checkAllPendingAlerts(true);
     }
 
     async function saveAlerts() {
@@ -602,8 +610,17 @@
     }
 
     function updateAlertBadge() {
-      const count = activeAlerts.filter(a => !a.triggered).length;
-      document.getElementById('alertCount').innerText = count;
+      const waitingCount = activeAlerts.filter(a => !a.triggered).length;
+      const triggeredCount = activeAlerts.filter(a => a.triggered).length;
+      const badgeEl = document.getElementById('alertCount');
+      const btnEl = document.getElementById('btnAlertsTop');
+      if (triggeredCount > 0) {
+        badgeEl.innerText = `${triggeredCount} Çaldı / ${waitingCount}`;
+        btnEl.classList.add('has-ring');
+      } else {
+        badgeEl.innerText = waitingCount;
+        btnEl.classList.remove('has-ring');
+      }
     }
 
     function createManualAlert() {
@@ -636,7 +653,9 @@
         type,
         value: val || 0,
         label: labels[type] || type,
-        triggered: false
+        triggered: false,
+        triggeredAt: "",
+        triggeredPrice: null
       });
       saveAlerts();
       renderAlertsTable();
@@ -659,30 +678,91 @@
         type: dir === "above" ? "trend_above" : "trend_below",
         label: dir === "above" ? "Trend Çizgisi Yukarı Kırılım" : "Trend Çizgisi Aşağı Kırılım",
         drawing: JSON.parse(JSON.stringify(d)),
-        triggered: false
+        triggered: false,
+        triggeredAt: "",
+        triggeredPrice: null
       });
       saveAlerts();
       alert(`${currentKey} için trend çizgisi alarmı kuruldu!`);
     }
 
-    function deleteAlert(idx) {
-      activeAlerts.splice(idx, 1);
+    function deleteAlertById(id) {
+      activeAlerts = activeAlerts.filter(a => a.id !== id);
       saveAlerts();
       renderAlertsTable();
     }
 
+    function clearTriggeredAlerts() {
+      activeAlerts = activeAlerts.filter(a => !a.triggered);
+      saveAlerts();
+      renderAlertsTable();
+    }
+
+    function openAlertChart(symbol, interval) {
+      document.getElementById('symbol').value = symbol;
+      if (interval) document.getElementById('interval').value = interval;
+      toggleAlertsModal();
+      loadChart();
+    }
+
     function renderAlertsTable() {
       const body = document.getElementById('alertsBody');
+      const triggeredList = activeAlerts.filter(a => a.triggered);
+      const waitingList = activeAlerts.filter(a => !a.triggered);
+
       if (activeAlerts.length === 0) {
         body.innerHTML = '<div class="scr-status">Henüz aktif alarm yok. Yukarıdan fiyat/indikatör alarmı ekleyebilir veya grafikte bir çizgi seçip <strong>🔔 Alarm</strong> butonuna basabilirsiniz.</div>';
         return;
       }
-      let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Periyot</th><th>Koşul</th><th>Durum</th><th></th></tr></thead><tbody>`;
-      activeAlerts.forEach((a, idx) => {
-        const stText = a.triggered ? '<span class="pos">Tetiklendi ✓</span>' : '<span style="color:#ff9800;">Bekliyor...</span>';
-        html += `<tr><td><strong>${a.symbol}</strong></td><td>${a.interval || '1d'}</td><td>${a.label}</td><td>${stText}</td><td><button class="wl-del" onclick="deleteAlert(${idx})">✕</button></td></tr>`;
-      });
-      html += '</tbody></table>';
+
+      let html = '';
+
+      if (triggeredList.length > 0) {
+        html += `
+          <div class="triggered-section-header">
+            <span>🚨 ÇALAN / TETİKLENEN ALARMLAR (${triggeredList.length})</span>
+            <button onclick="clearTriggeredAlerts()" style="background:#ef5350; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer;">Çalanları Temizle</button>
+          </div>
+          <table class="scr-table">
+            <thead><tr><th>Sembol</th><th>Periyot</th><th>Tetiklenen Koşul</th><th>Fiyat / Zaman</th><th></th></tr></thead>
+            <tbody>
+        `;
+        triggeredList.forEach(a => {
+          const info = `${a.triggeredPrice ? a.triggeredPrice : ''} ${a.triggeredAt ? '(' + a.triggeredAt + ')' : ''}`;
+          html += `
+            <tr class="tr-triggered-row" onclick="openAlertChart('${a.symbol}', '${a.interval || '1d'}')">
+              <td><strong style="color:#ffeb3b;">${a.symbol}</strong></td>
+              <td>${a.interval || '1d'}</td>
+              <td class="pos">${a.label}</td>
+              <td style="font-size:11px; color:#d1d4dc;">${info || 'Gerçekleşti ✓'}</td>
+              <td><button class="wl-del" onclick="event.stopPropagation(); deleteAlertById('${a.id}')">✕</button></td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+      }
+
+      if (waitingList.length > 0) {
+        html += `
+          <div class="waiting-section-header">⏳ BEKLEYEN AKTİF ALARMLAR (${waitingList.length})</div>
+          <table class="scr-table">
+            <thead><tr><th>Sembol</th><th>Periyot</th><th>Koşul</th><th>Durum</th><th></th></tr></thead>
+            <tbody>
+        `;
+        waitingList.forEach(a => {
+          html += `
+            <tr onclick="openAlertChart('${a.symbol}', '${a.interval || '1d'}')">
+              <td><strong>${a.symbol}</strong></td>
+              <td>${a.interval || '1d'}</td>
+              <td>${a.label}</td>
+              <td><span style="color:#ff9800;">Bekliyor...</span></td>
+              <td><button class="wl-del" onclick="event.stopPropagation(); deleteAlertById('${a.id}')">✕</button></td>
+            </tr>
+          `;
+        });
+        html += '</tbody></table>';
+      }
+
       body.innerHTML = html;
     }
 
@@ -701,12 +781,18 @@
       } catch (e) {}
     }
 
-    function evaluateAlertsOnCurrentData(symbol, data) {
-      if (!data || !data.candles || data.candles.length < 2) return;
+    function formatNowTR() {
+      const d = new Date();
+      return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function evaluateAlertsOnCurrentData(symbol, data, isStartupCheck = false) {
+      if (!data || !data.candles || data.candles.length < 2) return false;
       const candles = data.candles;
       const curr = candles[candles.length - 1];
       const prev = candles[candles.length - 2];
       let changed = false;
+      let newlyTriggeredMsgs = [];
 
       activeAlerts.forEach(a => {
         if (a.triggered || a.symbol !== symbol) return;
@@ -746,28 +832,52 @@
 
         if (hit) {
           a.triggered = true;
+          a.triggeredAt = formatNowTR();
+          a.triggeredPrice = curr.close;
           changed = true;
-          triggerAlertNotification(`${a.symbol} - ${a.label} (Fiyat: ${curr.close})`);
+          newlyTriggeredMsgs.push(`${a.symbol} (${a.label})`);
         }
       });
 
-      if (changed) saveAlerts();
+      if (newlyTriggeredMsgs.length > 0) {
+        if (isStartupCheck && newlyTriggeredMsgs.length > 1) {
+          triggerAlertNotification(`Sayfa kapalıyken ${newlyTriggeredMsgs.length} alarm gerçekleşti: ${newlyTriggeredMsgs.join(', ')}`);
+        } else {
+          triggerAlertNotification(newlyTriggeredMsgs[newlyTriggeredMsgs.length - 1]);
+        }
+      }
+
+      return changed;
     }
 
-    setInterval(async () => {
+    async function checkAllPendingAlerts(isStartupCheck = false) {
       const pending = activeAlerts.filter(a => !a.triggered);
       if (pending.length === 0) return;
       const uniquePairs = [...new Set(pending.map(a => `${a.symbol}|${a.interval || '1d'}`))];
-      for (const pair of uniquePairs) {
+      let anyChanged = false;
+
+      await Promise.all(uniquePairs.map(async (pair) => {
         const [sym, intv] = pair.split('|');
         try {
           const res = await fetch(`/api/data?symbol=${encodeURIComponent(sym)}&interval=${intv}`);
           const d = await res.json();
-          if (!d.error) evaluateAlertsOnCurrentData(sym, d);
+          if (!d.error && evaluateAlertsOnCurrentData(sym, d, isStartupCheck)) {
+            anyChanged = true;
+          }
         } catch (e) {}
-      }
-    }, 45000);
+      }));
 
+      if (anyChanged) {
+        await saveAlerts();
+        if (document.getElementById('alertsOverlay').classList.contains('open')) {
+          renderAlertsTable();
+        }
+      }
+    }
+
+    setInterval(() => checkAllPendingAlerts(false), 45000);
+
+    // --- TARAYICI VE FORMÜL MOTORU ---
     function renderStrategyMenu() {
       const sel = document.getElementById('scanStrategy');
       const prevVal = sel.value;
@@ -1106,6 +1216,7 @@
       }, 30);
     }
 
+    // --- ÇOKLU TAKİP LİSTESİ VE BOŞLUK (SPACE) TUŞU İLE HIZLI GEZİNME ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
@@ -1275,6 +1386,7 @@
 
         const div = document.createElement('div');
         div.className = 'wl-item' + (sym === currentKey ? ' active' : '');
+        div.dataset.symbol = sym;
 
         const labelArea = document.createElement('div');
         labelArea.style.flex = '1';
@@ -1316,6 +1428,26 @@
         div.appendChild(actionsDiv);
         container.appendChild(div);
       });
+
+      const activeEl = container.querySelector('.wl-item.active');
+      if (activeEl) {
+        activeEl.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function stepWatchlistSymbol(step) {
+      const items = allLists[activeListName] || [];
+      if (items.length === 0) return;
+      const syms = items.map(i => i.symbol.toUpperCase().trim());
+      const curIdx = syms.indexOf(currentKey);
+      let nextIdx = 0;
+      if (curIdx !== -1) {
+        nextIdx = (curIdx + step + syms.length) % syms.length;
+      }
+      const nextSym = syms[nextIdx];
+      document.getElementById('symbol').value = nextSym;
+      saveSessionState();
+      loadChart();
     }
 
     function addCurrentToWatchlist() {
@@ -1448,7 +1580,6 @@
       let price = candleSeries.coordinateToPrice(y);
       snapIndicatorPos = null;
 
-      // TradingView Kuvvetli Mıknatıs (Strong Magnet): Dikey mesafe sınırı olmadan en yakın OHLC ucuna zorunlu yapışır
       if (allowSnap && magnetEnabled && logical !== null && lastCandles.length > 0) {
         const barIdx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
         const bar = lastCandles[barIdx];
@@ -1829,7 +1960,6 @@
         }
       });
 
-      // Kuvvetli mıknatıs kenetlenme hedef halkası
       if (snapIndicatorPos && snapIndicatorPos.x !== null && snapIndicatorPos.y !== null) {
         ctx.save();
         ctx.beginPath();
@@ -1867,18 +1997,6 @@
       });
     }
 
-    async function loadSavedDrawings() {
-      selectedIdx = -1;
-      updateFloatingBar();
-      try {
-        const res = await fetch(`/api/drawings?key=${encodeURIComponent(currentKey)}`);
-        const data = await res.json();
-        drawings = normalizeDrawingPoints(Array.isArray(data) ? data : []);
-      } catch (err) { drawings = []; }
-      updateCanvasInteraction();
-      renderDrawings();
-    }
-
     function undoLast() { drawings.pop(); selectedIdx = -1; updateFloatingBar(); updateCanvasInteraction(); saveDrawings(); renderDrawings(); }
 
     function deleteSelectedOrAll() {
@@ -1901,8 +2019,18 @@
       }
     }
 
+    // Klavye Kısayolları: Space (Sonraki Hisse), Shift+Space (Önceki Hisse), Delete/Backspace (Çizim Sil)
     window.addEventListener('keydown', (e) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdx !== -1 && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      const isTyping = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+
+      if (e.code === 'Space' && !isTyping) {
+        e.preventDefault();
+        stepWatchlistSymbol(e.shiftKey ? -1 : 1);
+        return;
+      }
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdx !== -1 && !isTyping) {
         deleteSelectedOrAll();
       }
     });
@@ -1918,8 +2046,13 @@
       renderWatchlistItems();
       document.getElementById('statusText').innerText = `${symbol} yükleniyor...`;
 
-      const res = await fetch(`/api/data?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
-      const data = await res.json();
+      // Grafik verisi ve çizimleri paralel olarak aynı anda çek
+      const [dataRes, drawRes] = await Promise.all([
+        fetch(`/api/data?symbol=${encodeURIComponent(symbol)}&interval=${interval}`),
+        fetch(`/api/drawings?key=${encodeURIComponent(symbol)}`).catch(() => null)
+      ]);
+
+      const data = await dataRes.json();
       if (data.error) { document.getElementById('statusText').innerText = 'Hata: ' + data.error; return; }
 
       lastCandles = data.candles;
@@ -1945,17 +2078,32 @@
       atrSeries.setData(data.atr);
 
       customEMAs.forEach(m => m.series.setData(computeEMAArray(lastCandles, m.period)));
-      for (const s of customScripts) {
-        await attachCustomScriptSeries(s, false);
-      }
 
       chart.priceScale('right').applyOptions({ autoScale: true });
       const total = data.candles.length;
       if (total > 150) chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
       else chart.timeScale().fitContent();
 
-      await loadSavedDrawings();
-      evaluateAlertsOnCurrentData(symbol, data);
+      selectedIdx = -1;
+      updateFloatingBar();
+      if (drawRes) {
+        try {
+          const dData = await drawRes.json();
+          drawings = normalizeDrawingPoints(Array.isArray(dData) ? dData : []);
+        } catch (e) { drawings = []; }
+      } else {
+        drawings = [];
+      }
+      updateCanvasInteraction();
+      renderDrawings();
+
+      if (customScripts.length > 0) {
+        Promise.all(customScripts.map(s => attachCustomScriptSeries(s, false)));
+      }
+
+      if (evaluateAlertsOnCurrentData(symbol, data, false)) {
+        saveAlerts();
+      }
       document.getElementById('statusText').innerText = `${symbol} (${total} bar)`;
     }
 
@@ -1964,10 +2112,13 @@
     onAlertTypeChange();
     renderCustomMAList();
     resizeCharts();
-    loadWatchlists();
-    loadSavedFormulas();
-    loadCustomScripts();
-    loadAlerts();
+
+    Promise.all([
+      loadWatchlists(),
+      loadSavedFormulas(),
+      loadCustomScripts(),
+      loadAlerts()
+    ]);
     loadChart();
   </script>
 </body>
