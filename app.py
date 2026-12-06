@@ -428,28 +428,35 @@ def api_search():
     results = []
     q_up = q.upper()
 
-    # 1. Yerel Gram Kıymetli Maden Eşleşmeleri
-    local_grams = [
-        {"symbol": "XAUTRYG", "name": "Gram Altın (TL) - Spot Hesaplama", "type": "EMTIA"},
-        {"symbol": "XAGTRYG", "name": "Gram Gümüş (TL) - Spot Hesaplama", "type": "EMTIA"},
-        {"symbol": "XPTTRYG", "name": "Gram Platin (TL) - Spot Hesaplama", "type": "EMTIA"},
-        {"symbol": "XPDTRYG", "name": "Gram Paladyum (TL) - Spot Hesaplama", "type": "EMTIA"},
+    # 1. Yerel Gram, Ons, Parite ve Temel Emtia Eşleşmeleri
+    local_catalog = [
+        {"symbol": "XAUUSD", "name": "Ons Altın (USD)", "type": "EMTIA", "keys": ["XAU", "ALTIN", "GOLD", "ONS"]},
+        {"symbol": "XAUTRYG", "name": "Gram Altın (TL) - Spot Hesaplama", "type": "EMTIA", "keys": ["XAU", "ALTIN", "GRAM"]},
+        {"symbol": "XAGUSD", "name": "Ons Gümüş (USD)", "type": "EMTIA", "keys": ["XAG", "GÜMÜŞ", "GUMUS", "SILVER", "ONS"]},
+        {"symbol": "XAGTRYG", "name": "Gram Gümüş (TL) - Spot Hesaplama", "type": "EMTIA", "keys": ["XAG", "GÜMÜŞ", "GUMUS", "GRAM"]},
+        {"symbol": "XPTUSD", "name": "Ons Platin (USD)", "type": "EMTIA", "keys": ["XPT", "PLATİN", "PLATIN", "PLATINUM"]},
+        {"symbol": "XPTTRYG", "name": "Gram Platin (TL) - Spot Hesaplama", "type": "EMTIA", "keys": ["XPT", "PLATİN", "PLATIN", "GRAM"]},
+        {"symbol": "XPDUSD", "name": "Ons Paladyum (USD)", "type": "EMTIA", "keys": ["XPD", "PALADYUM", "PALLADIUM"]},
+        {"symbol": "XPDTRYG", "name": "Gram Paladyum (TL) - Spot Hesaplama", "type": "EMTIA", "keys": ["XPD", "PALADYUM", "GRAM"]},
+        {"symbol": "USDTRY", "name": "ABD Doları / Türk Lirası", "type": "DÖVİZ", "keys": ["USD", "DOLAR", "TRY", "KUR"]},
+        {"symbol": "EURTRY", "name": "Euro / Türk Lirası", "type": "DÖVİZ", "keys": ["EUR", "EURO", "TRY", "KUR"]},
+        {"symbol": "EURUSD", "name": "Euro / ABD Doları", "type": "DÖVİZ", "keys": ["EUR", "USD", "PARİTE"]},
+        {"symbol": "GBPTRY", "name": "İngiliz Sterlini / Türk Lirası", "type": "DÖVİZ", "keys": ["GBP", "STERLİN", "STERLIN", "TRY"]},
+        {"symbol": "HG=F", "name": "Bakır Vadeli (Copper Futures)", "type": "EMTIA", "keys": ["BAKIR", "COPPER", "HG"]},
+        {"symbol": "BZ=F", "name": "Brent Ham Petrol", "type": "EMTIA", "keys": ["BRENT", "PETROL", "OIL"]},
+        {"symbol": "CL=F", "name": "WTI Ham Petrol", "type": "EMTIA", "keys": ["WTI", "PETROL", "OIL"]},
+        {"symbol": "NG=F", "name": "Doğalgaz (Natural Gas)", "type": "EMTIA", "keys": ["DOĞALGAZ", "DOGALGAZ", "GAS", "NG"]},
+        {"symbol": "XU100.IS", "name": "BIST 100 Endeksi", "type": "ENDEKS", "keys": ["XU100", "BIST", "ENDEKS"]},
+        {"symbol": "DX-Y.NYB", "name": "Dolar Endeksi (DXY)", "type": "ENDEKS", "keys": ["DXY", "DOLAR ENDEKSİ"]}
     ]
-    tr_keywords = {
-        "ALTIN": ["XAUTRYG"], "GÜMÜŞ": ["XAGTRYG"], "GUMUS": ["XAGTRYG"],
-        "PLATİN": ["XPTTRYG"], "PLATIN": ["XPTTRYG"], "PALADYUM": ["XPDTRYG"],
-        "GRAM": ["XAUTRYG", "XAGTRYG", "XPTTRYG", "XPDTRYG"]
-    }
-    for kw, syms in tr_keywords.items():
-        if kw in q_up or q_up in kw:
-            for item in local_grams:
-                if item["symbol"] in syms and not any(r["symbol"] == item["symbol"] for r in results):
-                    results.append(item)
-    for item in local_grams:
-        if q_up in item["symbol"] and not any(r["symbol"] == item["symbol"] for r in results):
-            results.append(item)
 
-    # Türkçe emtia isimlerini Yahoo Finance arama terimlerine çevir
+    for item in local_catalog:
+        sym_match = (q_up in item["symbol"]) or (item["symbol"] in q_up)
+        key_match = any((k in q_up) or (q_up in k) for k in item["keys"])
+        if sym_match or key_match:
+            results.append({"symbol": item["symbol"], "name": item["name"], "type": item["type"]})
+
+    # Türkçe terimleri Yahoo Finance canlı aramasına çevir
     tr_to_en = {
         "BAKIR": "Copper", "PETROL": "Crude Oil", "BRENT": "Brent Crude",
         "DOĞALGAZ": "Natural Gas", "DOGALGAZ": "Natural Gas",
@@ -460,7 +467,7 @@ def api_search():
     }
     search_term = tr_to_en.get(q_up, q)
 
-    # 2. Yahoo Finance Canlı Arama (BIST, Emtialar, Pariteler, Dünya Endeksleri, ABD Hisseleri)
+    # 2. Yahoo Finance Canlı Arama (Diğer tüm hisseler, emtialar, ETF'ler ve dünya endeksleri)
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         res = requests.get(
@@ -497,7 +504,7 @@ def api_search():
     except Exception:
         pass
 
-    # 3. Kripto Önerileri
+    # 3. Popüler Kripto Paralar
     crypto_popular = [
         ("BTCUSDT", "Bitcoin / Tether"), ("ETHUSDT", "Ethereum / Tether"),
         ("SOLUSDT", "Solana / Tether"), ("XRPUSDT", "Ripple / Tether"),
@@ -505,7 +512,7 @@ def api_search():
         ("DOGEUSDT", "Dogecoin / Tether"), ("ADAUSDT", "Cardano / Tether")
     ]
     for c_sym, c_name in crypto_popular:
-        if q_up in c_sym or q_up in c_name.upper():
+        if (q_up in c_sym or q_up in c_name.upper()) and not any(r["symbol"] == c_sym for r in results):
             results.append({"symbol": c_sym, "name": c_name, "type": "KRİPTO"})
 
     return jsonify(results[:15])
