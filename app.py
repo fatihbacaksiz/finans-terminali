@@ -11,7 +11,6 @@ import requests
 app = Flask(__name__)
 GSHEET_URL = os.environ.get("GSHEET_URL", "").strip()
 
-# --- AKILLI BELLEK ÖNBELLEĞİ (TTL CACHE) ---
 MARKET_CACHE = {}
 
 def get_cache_ttl(interval):
@@ -32,15 +31,22 @@ CURRENCY_CODES = {"USD", "EUR", "TRY", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD",
 
 BIST_CACHE = {"symbols": [], "updated_at": 0}
 
+BIST_FALLBACK_POOL = [
+    "ACSEL","ADEL","ADESE","ADGYO","AEFES","AFYON","AGESA","AGHOL","AGROT","AHGAZ","AKBNK","AKCNS","AKENR","AKFGY","AKFYE","AKGRT","AKMGY","AKSA","AKSEN","AKSGY","AKSUE","AKYHO","ALARK","ALBRK","ALCAR","ALCTL","ALFAS","ALGYO","ALKA","ALKIM","ALMAD","ALTNY","ALVES","ANELE","ANGEN","ANHYT","ANSGR","ARASE","ARCLK","ARDYZ","ARENA","ARSAN","ARTMS","ARZUM","ASELS","ASGYO","ASTOR","ASUZU","ATAGY","ATAKP","ATATP","ATEKS","ATLAS","ATSYH","AVGYO","AVHOL","AVOD","AVPGY","AVTUR","AYCES","AYDEM","AYEN","AYES","AYGAZ","AZTEK","BAGFS","BAKAB","BALAT","BANVT","BARMA","BASCM","BASGZ","BAYRK","BEGYO","BERA","BEYAZ","BFREN","BIENY","BIGCH","BIMAS","BINHO","BIOEN","BIZIM","BJKAS","BLCYT","BMSCH","BMSTL","BNTAS","BOBET","BORLS","BORSK","BOSSA","BRISA","BRKO","BRKSN","BRKVY","BRLSM","BRMEN","BRSAN","BRYAT","BSOKE","BTCIM","BUCIM","BURCE","BURVA","BVSAN","BYDNR","CANTE","CASA","CATES","CCOLA","CELHA","CEMAS","CEMTS","CEOEM","CIMSA","CLEBI","CMBTN","CMENT","CONSE","COSMO","CRDFA","CRFSA","CUSAN","CVKMD","CWENE","DAGHL","DAGI","DAPGM","DARDL","DENGE","DERHL","DERIM","DESA","DESPC","DEVA","DGATE","DGGYO","DGNMO","DIRIT","DITAS","DMRGD","DMSAS","DNISI","DOAS","DOBUR","DOCO","DOFER","DOGUB","DOHOL","DOKTA","DURDO","DYOBY","DZGYO","EBEBK","ECILC","ECZYT","EDATA","EDIP","EGEEN","EGEPO","EGGUB","EGPRO","EGSER","EKGYO","EKIZ","EKOS","EKSUN","ELITE","EMKEL","EMNIS","ENERY","ENJSA","ENKAI","ENSRI","ENTRA","EPLAS","ERBOS","ERCB","EREGL","ERSU","ESCAR","ESCOM","ESEN","ETILR","ETYAT","EUHOL","EUKYO","EUREN","EUYO","EYGYO","FADE","FENER","FLAP","FMIZP","FONET","FORMT","FORTE","FRIGO","FROTO","FZLGY","GARAN","GARFA","GEDIK","GEDZA","GENIL","GENTS","GEREL","GESAN","GIPTA","GLBMD","GLCVY","GLRYH","GLYHO","GMTAS","GOKNR","GOLTS","GOODY","GOZDE","GRNYO","GRSEL","GRTRK","GSDDE","GSDHO","GSRAY","GUBRF","GWIND","GZNMI","HALKB","HATEK","HATSN","HDFGS","HEDEF","HEKTS","HKTM","HLGYO","HOROZ","HRKET","HTTBT","HUBVC","HUNER","HURGZ","ICBCT","ICUGS","IDGYO","IEYHO","IHAAS","IHEVA","IHGZT","IHLAS","IHLGM","IHYAY","IMASM","INDES","INFO","INGRM","INTEM","INVEO","INVES","IPEKE","ISATR","ISBIR","ISBTR","ISCTR","ISDMR","ISFIN","ISGSY","ISGYO","ISKPL","ISKUR","ISMEN","ISSEN","ISYAT","IZENR","IZFAS","IZINV","IZMDC","JANTS","KAPLM","KAREL","KARSN","KARTN","KARYE","KATMR","KAYSE","KBORU","KCAER","KCHOL","KENT","KERVN","KERVT","KFEIN","KGYO","KIMMR","KLGYO","KLKIM","KLMSN","KLNMA","KLRHO","KLSER","KLSYN","KMPUR","KNFRT","KONKA","KONTR","KONYA","KOPOL","KORDS","KOTON","KOZAA","KOZAL","KRDMA","KRDMB","KRDMD","KRGYO","KRONT","KRPLS","KRSTL","KRTEK","KRVGD","KSTUR","KTLEV","KTSKR","KUTPO","KUVVA","KUYAS","KZBGY","KZGYO","LIDER","LIDFA","LILAK","LINK","LKMNH","LMKDC","LOGO","LRSHO","LUKSK","MAALT","MACKO","MAGEN","MAKIM","MAKTK","MANAS","MARBL","MARKA","MARTI","MAVI","MEDTR","MEGAP","MEGMT","MEKAG","MEPET","MERCN","MERIT","MERKO","METRO","METUR","MGROS","MHRGY","MIATK","MMCAS","MNDRS","MNDTR","MOBTL","MOGAN","MPARK","MRGYO","MRSHL","MSGYO","MTRKS","MTRYO","MZHLD","NATEN","NETAS","NIBAS","NTGAZ","NTHOL","NUGYO","NUHCM","OBAMS","OBASE","ODAS","ODINE","OFSYM","ONCSM","ONRYT","ORCAY","ORGE","ORMA","OSMEN","OSTIM","OTKAR","OTTO","OYAKC","OYAYO","OYLUM","OYYAT","OZGYO","OZKGY","OZRDN","OZSUB","PAGYO","PAMEL","PAPIL","PARSN","PASEU","PATEK","PCILT","PEGYO","PEKGY","PENGD","PENTA","PETKM","PETUN","PGSUS","PINSU","PKART","PKENT","PLTUR","PNLSN","PNSUT","POLHO","POLTK","PRDGS","PRKAB","PRKME","PRZMA","PSDTC","PSGYO","QNBFB","QNBFL","QUAGR","RALYH","RAYSG","REEDR","RGYAS","RNPOL","RODRG","ROYAL","RTALB","RUBNS","RYGYO","RYSAS","SAFKR","SAHOL","SAMAT","SANEL","SANFM","SANKO","SARKY","SASA","SAYAS","SDTTR","SEGMN","SEGYO","SEKFK","SEKUR","SELEC","SELGD","SELVA","SEYKM","SILVR","SISE","SKBNK","SKTAS","SKYLP","SKYMD","SMART","SMRTG","SNGYO","SNICA","SNKRN","SNPAM","SODSN","SOKE","SOKM","SONME","SRVGY","SUMAS","SUNTK","SURGY","SUWEN","TABGD","TARKM","TATEN","TATGD","TAVHL","TBORG","TCELL","TDGYO","TEKTU","TERA","TETMT","TEZOL","TGSAS","THYAO","TKFEN","TKNSA","TLMAN","TMPOL","TMSN","TNZTP","TOASO","TRCAS","TRGYO","TRILC","TSGYO","TSKB","TSPOR","TTKOM","TTRAK","TUCLK","TUKAS","TUPRS","TUREX","TURGG","TURSG","UFUK","ULAS","ULKER","ULUFA","ULUSE","ULUUN","UMPAS","UNLU","USAK","UZERB","VAKBN","VAKFN","VAKKO","VANGD","VBTYZ","VERTU","VERUS","VESBE","VESTL","VKFYO","VKGYO","VKING","VRGYO","YAPRK","YATAS","YAYLA","YBTAS","YEOTK","YESIL","YGGYO","YGYO","YKBNK","YKSLN","YONGA","YUNSA","YYAPI","YYLGD","ZEDUR","ZOREN","ZRGYO"
+]
+
 def fetch_live_bist_all(force=False):
     now = time.time()
     if not force and BIST_CACHE["symbols"] and (now - BIST_CACHE["updated_at"] < 21600):
         return BIST_CACHE["symbols"]
 
     symbols = set()
-    headers = {"User-Agent": "Mozilla/5.0"}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+        "Accept": "application/json"
+    }
 
-    # 1. TradingView Türkiye Tarayıcı API üzerinden aktif tüm BIST hisseleri
+    # 1. TradingView Türkiye Tarayıcı API
     try:
         res = requests.post(
             "https://scanner.tradingview.com/turkey/scan",
@@ -64,7 +70,7 @@ def fetch_live_bist_all(force=False):
     except Exception:
         pass
 
-    # 2. Yedek kaynak: İş Yatırım hisse listesi
+    # 2. İş Yatırım API
     if len(symbols) < 100:
         try:
             res = requests.get(
@@ -79,13 +85,29 @@ def fetch_live_bist_all(force=False):
         except Exception:
             pass
 
-    if symbols:
-        sorted_syms = sorted(list(symbols))
-        BIST_CACHE["symbols"] = sorted_syms
-        BIST_CACHE["updated_at"] = now
-        return sorted_syms
+    # 3. Google E-Tablo kalıcı önbelleği veya yerleşik tam havuz
+    if len(symbols) < 100 and GSHEET_URL:
+        try:
+            res = requests.get(GSHEET_URL, params={"key": "BIST_ALL_CACHE"}, timeout=6).json()
+            if isinstance(res, list) and len(res) > 100:
+                symbols.update(res)
+        except Exception:
+            pass
 
-    return BIST_CACHE["symbols"]
+    if len(symbols) < 100:
+        symbols.update(BIST_FALLBACK_POOL)
+
+    sorted_syms = sorted(list(symbols))
+    BIST_CACHE["symbols"] = sorted_syms
+    BIST_CACHE["updated_at"] = now
+
+    if GSHEET_URL and len(sorted_syms) > 100:
+        try:
+            requests.post(GSHEET_URL, json={"key": "BIST_ALL_CACHE", "drawings": sorted_syms}, timeout=5)
+        except Exception:
+            pass
+
+    return sorted_syms
 
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
@@ -162,27 +184,31 @@ def calculate_supertrend(df, period=10, multiplier=3.0):
 
     return pd.Series(st, index=df.index), pd.Series(in_uptrend, index=df.index), atr
 
+YAHOO_SESSION = requests.Session()
+YAHOO_SESSION.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Origin": "https://finance.yahoo.com",
+    "Referer": "https://finance.yahoo.com/"
+})
+
 def fetch_yahoo_raw(ticker, interval="1d", target_bars=1500):
-    now = int(time.time())
     if interval == "15m":
         yh_interval = "15m"
-        period1 = now - (59 * 86400)
+        yh_range = "60d"
     elif interval in ["1h", "4h"]:
         yh_interval = "1h"
-        period1 = now - (365 * 86400)
+        yh_range = "2y" if target_bars > 300 else "6mo"
     elif interval == "1wk":
         yh_interval = "1wk"
-        period1 = now - (10 * 365 * 86400) if target_bars > 300 else now - (3 * 365 * 86400)
+        yh_range = "10y" if target_bars > 300 else "3y"
     else:
         yh_interval = "1d"
-        period1 = now - (6 * 365 * 86400) if target_bars > 300 else now - (365 * 86400)
+        yh_range = "5y" if target_bars > 300 else "1y"
 
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    }
     params = {
-        "period1": period1,
-        "period2": now,
+        "range": yh_range,
         "interval": yh_interval,
         "includePrePost": "false"
     }
@@ -190,7 +216,12 @@ def fetch_yahoo_raw(ticker, interval="1d", target_bars=1500):
     for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
         try:
             url = f"https://{host}/v8/finance/chart/{ticker}"
-            res = requests.get(url, params=params, headers=headers, timeout=8).json()
+            r = YAHOO_SESSION.get(url, params=params, timeout=8)
+            if r.status_code == 401 or r.status_code == 429:
+                YAHOO_SESSION.get("https://fc.yahoo.com", timeout=5)
+                r = YAHOO_SESSION.get(url, params=params, timeout=8)
+
+            res = r.json()
             chart_data = res.get("chart", {}).get("result")
             if not chart_data:
                 continue
@@ -230,13 +261,17 @@ def get_crypto_data(symbol, interval="1d", target_bars=1500):
     base = sym.replace("USDT", "").replace("BUSD", "") or "BTC"
     kucoin_sym = f"{base}-USDT"
     kucoin_map = {"15m": "15min", "1h": "1hour", "4h": "4hour", "1d": "1day", "1wk": "1week"}
+    sec_map = {"15m": 900, "1h": 3600, "4h": 14400, "1d": 86400, "1wk": 604800}
     kc_type = kucoin_map.get(interval, "1day")
+    bar_sec = sec_map.get(interval, 86400)
 
-    # KuCoin tek istekte 1500 bar döndürür (8 turluk gecikme kaldırıldı)
+    # KuCoin startAt + endAt ile tek istekte 1500 mum döndürür (parametresiz 100 mum sınırını aşar)
     try:
+        now = int(time.time())
+        start_at = now - (target_bars * bar_sec)
         res = requests.get(
             "https://api.kucoin.com/api/v1/market/candles",
-            params={"type": kc_type, "symbol": kucoin_sym},
+            params={"type": kc_type, "symbol": kucoin_sym, "startAt": start_at, "endAt": now},
             timeout=7
         ).json()
         rows = res.get("data", [])
@@ -312,7 +347,6 @@ def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=1500):
     sym = symbol.upper().strip()
     m = market_hint.upper().strip()
 
-    # Önbellek kontrolü
     cache_key = f"{sym}|{interval}|{target_bars}"
     now = time.time()
     cached = MARKET_CACHE.get(cache_key)
@@ -341,7 +375,6 @@ def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=1500):
     if df.empty:
         raise ValueError(f"Veri bulunamadı: {sym}")
 
-    # Bellek şişmesini önlemek için en fazla 150 kayıt tut
     if len(MARKET_CACHE) > 150:
         MARKET_CACHE.clear()
     MARKET_CACHE[cache_key] = {"ts": now, "df": df.copy()}
@@ -665,11 +698,9 @@ def api_search():
     search_term = tr_to_en.get(q_up, q)
 
     try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        res = requests.get(
+        res = YAHOO_SESSION.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
             params={"q": search_term, "quotesCount": 12, "newsCount": 0},
-            headers=headers,
             timeout=4
         ).json()
         for quote in res.get("quotes", []):
