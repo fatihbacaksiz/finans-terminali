@@ -10,6 +10,15 @@ import requests
 app = Flask(__name__)
 GSHEET_URL = os.environ.get("GSHEET_URL", "").strip()
 
+GRAM_COMMODITIES = {
+    "XAU": ("GC=F", "Gram Altın (TL)"),
+    "XAG": ("SI=F", "Gram Gümüş (TL)"),
+    "XPT": ("PL=F", "Gram Platin (TL)"),
+    "XPD": ("PA=F", "Gram Paladyum (TL)")
+}
+
+CURRENCY_CODES = {"USD", "EUR", "TRY", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD", "SEK", "NOK", "RUB", "CNY", "AED", "SAR"}
+
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
     psar = [None] * length
@@ -113,7 +122,7 @@ def fetch_yahoo_raw(ticker, interval="1d", target_bars=10000):
 
 def get_crypto_data(symbol, interval="1d", target_bars=10000):
     sym = symbol.upper().replace("-", "").strip()
-    base = sym.replace("USDT", "").replace("USD", "") or "BTC"
+    base = sym.replace("USDT", "").replace("BUSD", "") or "BTC"
     kucoin_sym = f"{base}-USDT"
     kucoin_map = {"15m": "15min", "1h": "1hour", "4h": "4hour", "1d": "1day", "1wk": "1week"}
     kc_type = kucoin_map.get(interval, "1day")
@@ -172,82 +181,85 @@ def get_crypto_data(symbol, interval="1d", target_bars=10000):
         df[col] = df[col].astype(float)
     return df[["time", "open", "high", "low", "close", "volume"]].sort_values("time").drop_duplicates("time").reset_index(drop=True)
 
-def get_forex_commodity_data(symbol, interval="1d", target_bars=10000):
-    sym = symbol.upper().strip()
+def get_gram_metal_data(metal_code, interval="1d", target_bars=10000):
+    ons_ticker, label = GRAM_COMMODITIES[metal_code]
+    df_ons = fetch_yahoo_raw(ons_ticker, interval, target_bars)
+    df_try = fetch_yahoo_raw("USDTRY=X", interval, target_bars)
+    if df_ons.empty or df_try.empty:
+        raise ValueError(f"{label} hesaplaması için Ons veya USDTRY verisi alınamadı.")
 
-    # Gram Altın (TL): Ons Altın (GC=F) * USDTRY / 31.1034768
-    if sym in ["XAUTRYG", "GRAMALTIN", "GAUTRY", "XAUTRY"]:
-        df_xau = fetch_yahoo_raw("GC=F", interval, target_bars)
-        df_try = fetch_yahoo_raw("USDTRY=X", interval, target_bars)
-        if df_xau.empty or df_try.empty:
-            raise ValueError("Gram altın hesaplaması için Ons veya USDTRY verisi alınamadı.")
-
-        if interval in ["1d", "1wk"]:
-            df_xau["mkey"] = df_xau["time"] // 86400
-            df_try["mkey"] = df_try["time"] // 86400
-        else:
-            df_xau["mkey"] = df_xau["time"] // 900
-            df_try["mkey"] = df_try["time"] // 900
-
-        merged = pd.merge(
-            df_xau,
-            df_try[["mkey", "open", "high", "low", "close"]],
-            on="mkey",
-            suffixes=("_xau", "_try")
-        )
-        if merged.empty:
-            raise ValueError("Gram altın zaman serileri eşleştirilemedi.")
-
-        gram_factor = 31.1034768
-        df_out = pd.DataFrame({
-            "time": merged["time"],
-            "open": (merged["open_xau"] * merged["open_try"]) / gram_factor,
-            "high": (merged["high_xau"] * merged["high_try"]) / gram_factor,
-            "low": (merged["low_xau"] * merged["low_try"]) / gram_factor,
-            "close": (merged["close_xau"] * merged["close_try"]) / gram_factor,
-            "volume": merged["volume"]
-        })
-        return df_out.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
-
-    # Ons Altın / Gümüş / Petrol / Pariteler
-    alias_map = {
-        "XAUUSD": "GC=F",
-        "ONSALTIN": "GC=F",
-        "XAGUSD": "SI=F",
-        "BRENT": "BZ=F",
-        "WTI": "CL=F",
-        "DXY": "DX-Y.NYB",
-        "XU100": "XU100.IS"
-    }
-    if sym in alias_map:
-        ticker = alias_map[sym]
-    elif sym.endswith("=X") or sym.endswith("=F") or sym.startswith("^"):
-        ticker = sym
+    if interval in ["1d", "1wk"]:
+        df_ons["mkey"] = df_ons["time"] // 86400
+        df_try["mkey"] = df_try["time"] // 86400
     else:
-        ticker = f"{sym}=X"
+        df_ons["mkey"] = df_ons["time"] // 900
+        df_try["mkey"] = df_try["time"] // 900
 
-    df = fetch_yahoo_raw(ticker, interval, target_bars)
-    if df.empty and sym == "XAUUSD":
-        df = fetch_yahoo_raw("XAUUSD=X", interval, target_bars)
-    if df.empty:
-        raise ValueError(f"Emtia/Döviz verisi alınamadı: {sym}")
-    return df
+    merged = pd.merge(
+        df_ons,
+        df_try[["mkey", "open", "high", "low", "close"]],
+        on="mkey",
+        suffixes=("_ons", "_try")
+    )
+    if merged.empty:
+        raise ValueError(f"{label} zaman serileri eşleştirilemedi.")
 
-def get_bist_data(symbol, interval="1d", target_bars=10000):
-    clean_sym = symbol.upper().strip()
-    ticker = clean_sym if clean_sym.endswith(".IS") else f"{clean_sym}.IS"
-    df = fetch_yahoo_raw(ticker, interval, target_bars)
-    if df.empty:
-        raise ValueError(f"BIST verisi alınamadı: {ticker}")
-    return df
+    gram_factor = 31.1034768
+    df_out = pd.DataFrame({
+        "time": merged["time"],
+        "open": (merged["open_ons"] * merged["open_try"]) / gram_factor,
+        "high": (merged["high_ons"] * merged["high_try"]) / gram_factor,
+        "low": (merged["low_ons"] * merged["low_try"]) / gram_factor,
+        "close": (merged["close_ons"] * merged["close_try"]) / gram_factor,
+        "volume": merged["volume"]
+    })
+    return df_out.sort_values("time").drop_duplicates("time").tail(target_bars).reset_index(drop=True)
 
-def fetch_market_df(market, symbol, interval="1d", target_bars=10000):
-    m = market.upper()
-    if m == "CRYPTO":
-        return get_crypto_data(symbol, interval, target_bars)
-    if m == "FOREX":
-        return get_forex_commodity_data(symbol, interval, target_bars)
-    return get_bist_data(symbol, interval, target_bars)
+def fetch_universal_df(symbol, market_hint="", interval="1d", target_bars=10000):
+    sym = symbol.upper().strip()
+    m = market_hint.upper().strip()
+
+    # 1. Kripto (USDT, BUSD veya açıkça CRYPTO seçiliyse)
+    if m == "CRYPTO" or sym.endswith("USDT") or sym.endswith("BUSD") or sym.endswith("-USDT"):
+        return get_crypto_data(sym, interval, target_bars)
+
+    # 2. Evrensel Gram Kıymetli Maden Kuralı (...TRYG veya ...TRY)
+    if (sym.endswith("TRYG") or sym.endswith("TRY")) and len(sym) in [6, 7]:
+        prefix = sym[:3]
+        if prefix in GRAM_COMMODITIES:
+            return get_gram_metal_data(prefix, interval, target_bars)
+
+    # 3. Ons Kıymetli Maden Kısayolları (XAUUSD, XAGUSD, XPTUSD, XPDUSD)
+    if sym.endswith("USD") and len(sym) == 6 and sym[:3] in GRAM_COMMODITIES:
+        ons_ticker, _ = GRAM_COMMODITIES[sym[:3]]
+        df = fetch_yahoo_raw(ons_ticker, interval, target_bars)
+        if df.empty:
+            df = fetch_yahoo_raw(f"{sym}=X", interval, target_bars)
+        if not df.empty:
+            return df
+
+    # 4. Evrensel 6 Harfli Döviz Pariteleri (USDTRY, EURTRY, GBPUSD, USDJPY vb.)
+    if len(sym) == 6 and sym[:3] in CURRENCY_CODES and sym[3:] in CURRENCY_CODES:
+        df = fetch_yahoo_raw(f"{sym}=X", interval, target_bars)
+        if not df.empty:
+            return df
+
+    # 5. Doğrudan Yahoo/Global Borsa Kodu (İçinde =, ., -, ^ geçenler: HG=F, NG=F, AAPL, THYAO.IS, ^IXIC)
+    if any(ch in sym for ch in ["=", ".", "-", "^"]) or m == "GLOBAL":
+        df = fetch_yahoo_raw(sym, interval, target_bars)
+        if not df.empty:
+            return df
+
+    # 6. Varsayılan: Önce BIST (.IS) dene, bulunamazsa Global Hisse/Endeks olarak doğrudan dene
+    df_bist = fetch_yahoo_raw(f"{sym}.IS", interval, target_bars)
+    if not df_bist.empty:
+        return df_bist
+
+    df_global = fetch_yahoo_raw(sym, interval, target_bars)
+    if not df_global.empty:
+        return df_global
+
+    raise ValueError(f"Veri bulunamadı: {sym}")
 
 def compute_indicators(df):
     df["ema20"] = df["close"].ewm(span=20, adjust=False).mean()
@@ -407,14 +419,105 @@ def eval_series_formula(expr_str, df):
 def index():
     return render_template("index.html")
 
+@app.route("/api/search")
+def api_search():
+    q = request.args.get("q", "").strip()
+    if len(q) < 2:
+        return jsonify([])
+
+    results = []
+    q_up = q.upper()
+
+    # 1. Yerel Gram Kıymetli Maden Eşleşmeleri
+    local_grams = [
+        {"symbol": "XAUTRYG", "name": "Gram Altın (TL) - Spot Hesaplama", "type": "EMTIA"},
+        {"symbol": "XAGTRYG", "name": "Gram Gümüş (TL) - Spot Hesaplama", "type": "EMTIA"},
+        {"symbol": "XPTTRYG", "name": "Gram Platin (TL) - Spot Hesaplama", "type": "EMTIA"},
+        {"symbol": "XPDTRYG", "name": "Gram Paladyum (TL) - Spot Hesaplama", "type": "EMTIA"},
+    ]
+    tr_keywords = {
+        "ALTIN": ["XAUTRYG"], "GÜMÜŞ": ["XAGTRYG"], "GUMUS": ["XAGTRYG"],
+        "PLATİN": ["XPTTRYG"], "PLATIN": ["XPTTRYG"], "PALADYUM": ["XPDTRYG"],
+        "GRAM": ["XAUTRYG", "XAGTRYG", "XPTTRYG", "XPDTRYG"]
+    }
+    for kw, syms in tr_keywords.items():
+        if kw in q_up or q_up in kw:
+            for item in local_grams:
+                if item["symbol"] in syms and not any(r["symbol"] == item["symbol"] for r in results):
+                    results.append(item)
+    for item in local_grams:
+        if q_up in item["symbol"] and not any(r["symbol"] == item["symbol"] for r in results):
+            results.append(item)
+
+    # Türkçe emtia isimlerini Yahoo Finance arama terimlerine çevir
+    tr_to_en = {
+        "BAKIR": "Copper", "PETROL": "Crude Oil", "BRENT": "Brent Crude",
+        "DOĞALGAZ": "Natural Gas", "DOGALGAZ": "Natural Gas",
+        "BUĞDAY": "Wheat", "BUGDAY": "Wheat", "MISIR": "Corn",
+        "KAHVE": "Coffee", "PAMUK": "Cotton", "ŞEKER": "Sugar", "SEKER": "Sugar",
+        "ALTIN": "Gold", "GÜMÜŞ": "Silver", "GUMUS": "Silver",
+        "PLATİN": "Platinum", "PLATIN": "Platinum", "PALADYUM": "Palladium"
+    }
+    search_term = tr_to_en.get(q_up, q)
+
+    # 2. Yahoo Finance Canlı Arama (BIST, Emtialar, Pariteler, Dünya Endeksleri, ABD Hisseleri)
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        res = requests.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": search_term, "quotesCount": 12, "newsCount": 0},
+            headers=headers,
+            timeout=5
+        ).json()
+        for quote in res.get("quotes", []):
+            sym = quote.get("symbol", "")
+            qtype = quote.get("quoteType", "")
+            name = quote.get("shortname") or quote.get("longname") or sym
+            if not sym or qtype not in ["EQUITY", "FUTURE", "CURRENCY", "INDEX", "ETF", "COMMODITY"]:
+                continue
+
+            if sym.endswith(".IS"):
+                clean_sym = sym.replace(".IS", "")
+                badge = "BIST"
+            elif qtype in ["FUTURE", "COMMODITY"]:
+                clean_sym = sym
+                badge = "EMTIA"
+            elif qtype == "CURRENCY":
+                clean_sym = sym.replace("=X", "")
+                badge = "DÖVİZ"
+            elif qtype == "INDEX":
+                clean_sym = sym
+                badge = "ENDEKS"
+            else:
+                clean_sym = sym
+                badge = "BORSA"
+
+            if not any(r["symbol"] == clean_sym for r in results):
+                results.append({"symbol": clean_sym, "name": name, "type": badge})
+    except Exception:
+        pass
+
+    # 3. Kripto Önerileri
+    crypto_popular = [
+        ("BTCUSDT", "Bitcoin / Tether"), ("ETHUSDT", "Ethereum / Tether"),
+        ("SOLUSDT", "Solana / Tether"), ("XRPUSDT", "Ripple / Tether"),
+        ("AVAXUSDT", "Avalanche / Tether"), ("BNBUSDT", "BNB / Tether"),
+        ("DOGEUSDT", "Dogecoin / Tether"), ("ADAUSDT", "Cardano / Tether")
+    ]
+    for c_sym, c_name in crypto_popular:
+        if q_up in c_sym or q_up in c_name.upper():
+            results.append({"symbol": c_sym, "name": c_name, "type": "KRİPTO"})
+
+    return jsonify(results[:15])
+
 @app.route("/api/data")
 def api_data():
-    market = request.args.get("market", "CRYPTO")
+    market = request.args.get("market", "")
     symbol = request.args.get("symbol", "BTCUSDT").strip()
     interval = request.args.get("interval", "1d")
 
     try:
-        df = fetch_market_df(market, symbol, interval, target_bars=10000)
+        df = fetch_universal_df(symbol, market, interval, target_bars=10000)
         if df.empty or len(df) < 2:
             return jsonify({"error": "Yeterli mum verisi bulunamadi"}), 404
 
@@ -447,12 +550,12 @@ def api_data():
         return jsonify({"error": str(e)}), 500
 
 def evaluate_symbol(item, interval, strategy, custom_formula=""):
-    market = item.get("market", "BIST")
+    market = item.get("market", "")
     symbol = item.get("symbol", "").upper().strip()
     if not symbol:
         return None
     try:
-        df = fetch_market_df(market, symbol, interval, target_bars=250)
+        df = fetch_universal_df(symbol, market, interval, target_bars=250)
         if df.empty or len(df) < 30:
             return None
         df = compute_indicators(df)
@@ -509,7 +612,7 @@ def evaluate_symbol(item, interval, strategy, custom_formula=""):
 
         if matched:
             return {
-                "market": market,
+                "market": market or "VARLIK",
                 "symbol": symbol,
                 "price": price,
                 "change": change_pct,
@@ -598,8 +701,8 @@ def handle_watchlist():
         "Genel Liste": [
             {"market": "CRYPTO", "symbol": "BTCUSDT"},
             {"market": "BIST", "symbol": "THYAO"},
-            {"market": "FOREX", "symbol": "XAUUSD"},
-            {"market": "FOREX", "symbol": "XAUTRYG"}
+            {"market": "FOREX", "symbol": "XAUTRYG"},
+            {"market": "FOREX", "symbol": "XAGTRYG"}
         ]
     }
     if not GSHEET_URL:

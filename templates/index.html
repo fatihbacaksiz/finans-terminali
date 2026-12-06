@@ -12,7 +12,34 @@
     body { margin: 0; background: #131722; color: #d1d4dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; position: relative; z-index: 40; }
     select, input, button, textarea { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
-    input#symbol { width: 120px; text-transform: uppercase; font-weight: 600; }
+    
+    /* Canlı Arama Kutusu ve Açılır Liste */
+    .search-box-wrap { position: relative; display: inline-block; }
+    input#symbol { width: 135px; text-transform: uppercase; font-weight: 600; }
+    .search-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      width: 280px;
+      max-height: 290px;
+      overflow-y: auto;
+      background: #1e222d;
+      border: 1px solid #363a45;
+      border-radius: 6px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.75);
+      z-index: 70;
+      display: none;
+    }
+    .search-dropdown.open { display: block; }
+    .sd-item { padding: 9px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sd-item:hover, .sd-item:active { background: #2962ff; color: #fff; }
+    .sd-left { display: flex; flex-direction: column; overflow: hidden; }
+    .sd-sym { font-weight: bold; font-size: 13px; }
+    .sd-name { font-size: 11px; color: #9598a1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sd-item:hover .sd-name { color: #e0e3eb; }
+    .sd-type { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #ffeb3b; flex-shrink: 0; }
+
     button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
     button.primary:active { background: #1e53e5; }
     button.fx-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #00bcd4; }
@@ -129,12 +156,18 @@
       .status-bar { width: 100%; margin-left: 0; }
       .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 255px; box-shadow: -4px 0 12px rgba(0,0,0,0.6); }
       .ind-modal { top: 86px; left: 10px; width: calc(100vw - 20px); max-width: 300px; }
+      .search-dropdown { width: calc(100vw - 20px); max-width: 320px; }
     }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <input type="text" id="symbol" value="BTCUSDT" placeholder="THYAO / XAUTRYG" onkeydown="if(event.key==='Enter'){this.blur(); loadChart();}" onchange="loadChart()">
+    <div class="search-box-wrap" id="searchBoxWrap">
+      <input type="text" id="symbol" value="BTCUSDT" placeholder="Ara: THYAO, Bakır..." autocomplete="off"
+        oninput="onSymbolTyping()"
+        onkeydown="if(event.key==='Enter'){closeSearchDropdown(); this.blur(); loadChart();}">
+      <div class="search-dropdown" id="searchDropdown"></div>
+    </div>
     <select id="interval" onchange="loadChart()">
       <option value="15m">15D</option>
       <option value="1h">1S</option>
@@ -142,7 +175,7 @@
       <option value="1d" selected>1G</option>
       <option value="1wk">1H</option>
     </select>
-    <button class="primary" onclick="loadChart()">Getir</button>
+    <button class="primary" onclick="closeSearchDropdown(); loadChart();">Getir</button>
     <button class="fx-btn" onclick="toggleIndMenu()">fx Göstergeler</button>
     <button class="scan-btn" onclick="toggleScreener()">🔍 Tarayıcı</button>
     <button class="list-toggle" onclick="toggleWatchlist()">★ Listelerim</button>
@@ -313,33 +346,71 @@
     let customEMAs = [];
     const customColors = ['#4caf50', '#00e676', '#ff5252', '#ffd740', '#40c4ff'];
     let savedFormulas = [];
+    let searchTimer = null;
 
-    function detectMarket(symbol) {
-      const s = symbol.toUpperCase().trim();
-      const forexList = [
-        'XAUUSD', 'XAUTRYG', 'XAUTRY', 'GRAMALTIN', 'GAUTRY', 'ONSALTIN',
-        'XAGUSD', 'USDTRY', 'EURTRY', 'GBPTRY', 'EURUSD', 'GBPUSD', 'USDJPY',
-        'BRENT', 'WTI', 'DXY', 'XU100'
-      ];
-      if (forexList.includes(s) || s.endsWith('=X') || s.endsWith('=F') || s.startsWith('^')) {
-        return 'FOREX';
+    // Canlı Sembol Arama ve Otomatik Tamamlama
+    function onSymbolTyping() {
+      const q = document.getElementById('symbol').value.trim();
+      clearTimeout(searchTimer);
+      if (q.length < 2) {
+        closeSearchDropdown();
+        return;
       }
-      if (s.endsWith('USDT') || s.endsWith('BUSD') || s.endsWith('-USDT') || s.endsWith('-USD')) {
-        return 'CRYPTO';
-      }
-      return 'BIST';
+      searchTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const items = await res.json();
+          renderSearchDropdown(items);
+        } catch (e) {
+          closeSearchDropdown();
+        }
+      }, 280);
     }
 
-    function getMarketBadge(mkt) {
-      if (mkt === 'CRYPTO') return 'KRP';
-      if (mkt === 'FOREX') return 'EMT';
-      return 'BIST';
+    function renderSearchDropdown(items) {
+      const dd = document.getElementById('searchDropdown');
+      if (!Array.isArray(items) || items.length === 0) {
+        closeSearchDropdown();
+        return;
+      }
+      dd.innerHTML = '';
+      items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'sd-item';
+        row.innerHTML = `
+          <div class="sd-left">
+            <span class="sd-sym">${item.symbol}</span>
+            <span class="sd-name">${item.name}</span>
+          </div>
+          <span class="sd-type">${item.type}</span>
+        `;
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          document.getElementById('symbol').value = item.symbol;
+          closeSearchDropdown();
+          loadChart();
+        });
+        dd.appendChild(row);
+      });
+      dd.classList.add('open');
     }
 
-    function getMarketLabel(mkt) {
-      if (mkt === 'CRYPTO') return 'Kripto';
-      if (mkt === 'FOREX') return 'Emtia/Döviz';
-      return 'BIST';
+    function closeSearchDropdown() {
+      document.getElementById('searchDropdown').classList.remove('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('searchBoxWrap');
+      if (wrap && !wrap.contains(e.target)) {
+        closeSearchDropdown();
+      }
+    });
+
+    function getShortBadge(sym) {
+      const s = sym.toUpperCase();
+      if (s.endsWith('USDT') || s.endsWith('BUSD') || s.endsWith('-USDT')) return 'KRP';
+      if (s.endsWith('TRYG') || s.endsWith('=F') || s.endsWith('=X') || s.startsWith('^') || s.endsWith('USD') || s.endsWith('TRY')) return 'EMT';
+      return 'VAR';
     }
 
     function resetChartScale() {
@@ -507,25 +578,21 @@
       const scrBody = document.getElementById('scrBody');
       let targetItems = [];
       if (scope === 'active_list') {
-        targetItems = (allLists[activeListName] || []).map(item => ({
-          market: detectMarket(item.symbol),
-          symbol: item.symbol
-        }));
+        targetItems = (allLists[activeListName] || []).map(item => ({ symbol: item.symbol }));
       } else if (scope === 'all_lists') {
         const seen = new Set();
         Object.values(allLists).forEach(arr => {
           arr.forEach(item => {
-            const m = detectMarket(item.symbol);
-            const k = `${m}_${item.symbol}`;
-            if (!seen.has(k)) { seen.add(k); targetItems.push({ market: m, symbol: item.symbol }); }
+            const sym = item.symbol.toUpperCase();
+            if (!seen.has(sym)) { seen.add(sym); targetItems.push({ symbol: sym }); }
           });
         });
       } else if (scope === 'bist30') {
         const bistList = ["THYAO","ASELS","GARAN","AKBNK","YKBNK","ISCTR","KCHOL","SAHOL","TUPRS","BIMAS","EREGL","SISE","FROTO","TOASO","TCELL","TTKOM","EKGYO","ENKAI","KOZAL","PETKM","SASA","HEKTS","ARCLK","VESTL","MGROS","PGSUS","TAVHL","DOAS","ALARK","ASTOR"];
-        targetItems = bistList.map(s => ({ market: 'BIST', symbol: s }));
+        targetItems = bistList.map(s => ({ symbol: s }));
       } else if (scope === 'crypto20') {
         const cryptoList = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"];
-        targetItems = cryptoList.map(s => ({ market: 'CRYPTO', symbol: s }));
+        targetItems = cryptoList.map(s => ({ symbol: s }));
       }
 
       if (targetItems.length === 0) {
@@ -548,7 +615,7 @@
         }
         const results = data.results || [];
         if (results.length === 0) {
-          scrBody.innerHTML = '<div class="scr-status">Seçilen kritere uyan hisse veya kripto para bulunamadı.</div>';
+          scrBody.innerHTML = '<div class="scr-status">Seçilen kritere uyan varlık bulunamadı.</div>';
           return;
         }
 
@@ -558,7 +625,7 @@
           const chgSign = r.change >= 0 ? '+' : '';
           html += `
             <tr onclick="openFromScreener('${r.symbol}', '${interval}')">
-              <td><span class="wl-badge">${getMarketBadge(r.market)}</span><strong>${r.symbol}</strong></td>
+              <td><span class="wl-badge">${getShortBadge(r.symbol)}</span><strong>${r.symbol}</strong></td>
               <td>${r.price}</td>
               <td class="${chgClass}">${chgSign}${r.change}%</td>
               <td>${r.rsi}</td>
@@ -666,7 +733,7 @@
     let drawings = [];
     let activePoints = [];
     let mousePos = null;
-    let currentKey = 'CRYPTO_BTCUSDT';
+    let currentKey = 'BTCUSDT';
 
     let selectedIdx = -1;
     let dragTarget = null;
@@ -688,10 +755,10 @@
       } catch (e) {
         allLists = {
           "Genel Liste": [
-            { market: 'CRYPTO', symbol: 'BTCUSDT' },
-            { market: 'BIST', symbol: 'THYAO' },
-            { market: 'FOREX', symbol: 'XAUUSD' },
-            { market: 'FOREX', symbol: 'XAUTRYG' }
+            { symbol: 'BTCUSDT' },
+            { symbol: 'THYAO' },
+            { symbol: 'XAUTRYG' },
+            { symbol: 'XAGTRYG' }
           ]
         };
       }
@@ -767,14 +834,13 @@
       }
       items.forEach((item, idx) => {
         const sym = item.symbol.toUpperCase().trim();
-        const mkt = detectMarket(sym);
         const div = document.createElement('div');
-        const isCurrent = `${mkt}_${sym}` === currentKey;
+        const isCurrent = sym === currentKey;
         div.className = 'wl-item' + (isCurrent ? ' active' : '');
 
         const labelArea = document.createElement('div');
         labelArea.style.flex = '1';
-        labelArea.innerHTML = `<span class="wl-badge">${getMarketBadge(mkt)}</span><strong>${sym}</strong>`;
+        labelArea.innerHTML = `<span class="wl-badge">${getShortBadge(sym)}</span><strong>${sym}</strong>`;
         labelArea.addEventListener('click', (e) => {
           e.stopPropagation();
           selectFromWatchlist(sym);
@@ -797,10 +863,9 @@
     function addCurrentToWatchlist() {
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       if (!symbol) return;
-      const market = detectMarket(symbol);
       const items = allLists[activeListName] || [];
       if (!items.some(w => w.symbol.toUpperCase() === symbol)) {
-        items.push({ market, symbol });
+        items.push({ symbol });
         allLists[activeListName] = items;
         renderListSelector();
         renderWatchlistItems();
@@ -1198,12 +1263,11 @@
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       const interval = document.getElementById('interval').value;
       if (!symbol) return;
-      const market = detectMarket(symbol);
-      currentKey = `${market}_${symbol}`;
+      currentKey = symbol;
       renderWatchlistItems();
       document.getElementById('statusText').innerText = `${symbol} yükleniyor...`;
 
-      const res = await fetch(`/api/data?market=${market}&symbol=${symbol}&interval=${interval}`);
+      const res = await fetch(`/api/data?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
       const data = await res.json();
       if (data.error) {
         document.getElementById('statusText').innerText = 'Hata: ' + data.error;
@@ -1235,7 +1299,7 @@
       }
 
       await loadSavedDrawings();
-      document.getElementById('statusText').innerText = `${symbol} (${getMarketLabel(market)} • ${total} bar)`;
+      document.getElementById('statusText').innerText = `${symbol} (${total} bar)`;
     }
 
     if (window.innerWidth <= 650) {
