@@ -184,10 +184,10 @@
 
   <div class="ind-modal" id="indModal">
     <div class="ind-title" style="margin-top:0;">Ana Grafik Göstergeleri</div>
-    <div class="ind-row"><label><input type="checkbox" id="chk-ema20" checked onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
-    <div class="ind-row"><label><input type="checkbox" id="chk-ema50" checked onchange="toggleIndicator('ema50')"> <span class="ind-dot" style="background:#ff9800"></span> EMA 50</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-ema20" onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-ema50" onchange="toggleIndicator('ema50')"> <span class="ind-dot" style="background:#ff9800"></span> EMA 50</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema200" onchange="toggleIndicator('ema200')"> <span class="ind-dot" style="background:#ab47bc"></span> EMA 200</label></div>
-    <div class="ind-row"><label><input type="checkbox" id="chk-psar" checked onchange="toggleIndicator('psar')"> <span class="ind-dot" style="background:#e91e63"></span> Parabolic SAR</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-psar" onchange="toggleIndicator('psar')"> <span class="ind-dot" style="background:#e91e63"></span> Parabolic SAR</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-bb" onchange="toggleIndicator('bb')"> <span class="ind-dot" style="background:#00bcd4"></span> Bollinger Bantları (20,2)</label></div>
     <div class="ind-title">Alt Panel Osilatörleri</div>
     <div class="ind-row"><label><input type="checkbox" id="chk-rsi" onchange="toggleSubIndicator('rsi')"> <span class="ind-dot" style="background:#ffb74d"></span> RSI (14)</label></div>
@@ -306,6 +306,37 @@
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
 
+    // Kayıtlı İndikatör Tercihlerini Yükle
+    const DEFAULT_IND_PREFS = {
+      ema20: true,
+      ema50: true,
+      ema200: false,
+      psar: true,
+      bb: false,
+      rsi: false,
+      macd: false,
+      customPeriods: []
+    };
+
+    function getSavedIndPrefs() {
+      try {
+        const raw = localStorage.getItem('ft_ind_prefs_v1');
+        if (raw) {
+          return Object.assign({}, DEFAULT_IND_PREFS, JSON.parse(raw));
+        }
+      } catch (e) {}
+      return Object.assign({}, DEFAULT_IND_PREFS);
+    }
+
+    let indPrefs = getSavedIndPrefs();
+
+    function saveIndPrefs() {
+      try {
+        indPrefs.customPeriods = customEMAs.map(m => m.period);
+        localStorage.setItem('ft_ind_prefs_v1', JSON.stringify(indPrefs));
+      } catch (e) {}
+    }
+
     const chart = LightweightCharts.createChart(document.getElementById('chart'), {
       layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
       grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
@@ -320,17 +351,32 @@
     });
 
     const candleSeries = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
-    const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20' });
-    const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50' });
-    const ema200Series = chart.addLineSeries({ color: '#ab47bc', lineWidth: 2, title: 'EMA 200', visible: false });
-    const psarSeries = chart.addLineSeries({ color: '#e91e63', lineWidth: 0, pointMarkersVisible: true, pointMarkersRadius: 2, title: 'PSAR' });
-    const bbUpperSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Üst', visible: false });
-    const bbLowerSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Alt', visible: false });
+    const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20', visible: indPrefs.ema20 });
+    const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50', visible: indPrefs.ema50 });
+    const ema200Series = chart.addLineSeries({ color: '#ab47bc', lineWidth: 2, title: 'EMA 200', visible: indPrefs.ema200 });
+    const psarSeries = chart.addLineSeries({ color: '#e91e63', lineWidth: 0, pointMarkersVisible: true, pointMarkersRadius: 2, title: 'PSAR', visible: indPrefs.psar });
+    const bbUpperSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Üst', visible: indPrefs.bb });
+    const bbLowerSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Alt', visible: indPrefs.bb });
 
-    const rsiSeries = subChart.addLineSeries({ color: '#ffb74d', lineWidth: 2, title: 'RSI 14', visible: false });
-    const macdHistSeries = subChart.addHistogramSeries({ title: 'MACD Hist', visible: false });
-    const macdLineSeries = subChart.addLineSeries({ color: '#2962ff', lineWidth: 1.5, title: 'MACD', visible: false });
-    const macdSigSeries = subChart.addLineSeries({ color: '#ff9800', lineWidth: 1.5, title: 'Sinyal', visible: false });
+    const rsiSeries = subChart.addLineSeries({ color: '#ffb74d', lineWidth: 2, title: 'RSI 14', visible: indPrefs.rsi });
+    const macdHistSeries = subChart.addHistogramSeries({ title: 'MACD Hist', visible: indPrefs.macd });
+    const macdLineSeries = subChart.addLineSeries({ color: '#2962ff', lineWidth: 1.5, title: 'MACD', visible: indPrefs.macd });
+    const macdSigSeries = subChart.addLineSeries({ color: '#ff9800', lineWidth: 1.5, title: 'Sinyal', visible: indPrefs.macd });
+
+    // Checkbox durumlarını kayıtlı tercihlere göre başlat
+    function applySavedIndUI() {
+      document.getElementById('chk-ema20').checked = indPrefs.ema20;
+      document.getElementById('chk-ema50').checked = indPrefs.ema50;
+      document.getElementById('chk-ema200').checked = indPrefs.ema200;
+      document.getElementById('chk-psar').checked = indPrefs.psar;
+      document.getElementById('chk-bb').checked = indPrefs.bb;
+      document.getElementById('chk-rsi').checked = indPrefs.rsi;
+      document.getElementById('chk-macd').checked = indPrefs.macd;
+
+      if (indPrefs.rsi || indPrefs.macd) {
+        subWrapper.classList.add('visible');
+      }
+    }
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (range && subWrapper.classList.contains('visible')) {
@@ -348,7 +394,15 @@
     let savedFormulas = [];
     let searchTimer = null;
 
-    // Canlı Sembol Arama ve Otomatik Tamamlama
+    // Kayıtlı özel EMA periyotlarını oluştur
+    if (Array.isArray(indPrefs.customPeriods)) {
+      indPrefs.customPeriods.forEach((len, idx) => {
+        const color = customColors[idx % customColors.length];
+        const series = chart.addLineSeries({ color: color, lineWidth: 2, title: `EMA ${len}` });
+        customEMAs.push({ period: len, series, color });
+      });
+    }
+
     function onSymbolTyping() {
       const q = document.getElementById('symbol').value.trim();
       clearTimeout(searchTimer);
@@ -649,6 +703,9 @@
 
     function toggleIndicator(name) {
       const checked = document.getElementById(`chk-${name}`).checked;
+      indPrefs[name] = checked;
+      saveIndPrefs();
+
       if (name === 'ema20') ema20Series.applyOptions({ visible: checked });
       if (name === 'ema50') ema50Series.applyOptions({ visible: checked });
       if (name === 'ema200') ema200Series.applyOptions({ visible: checked });
@@ -667,6 +724,10 @@
 
       const showRsi = document.getElementById('chk-rsi').checked;
       const showMacd = document.getElementById('chk-macd').checked;
+
+      indPrefs.rsi = showRsi;
+      indPrefs.macd = showMacd;
+      saveIndPrefs();
 
       rsiSeries.applyOptions({ visible: showRsi });
       macdHistSeries.applyOptions({ visible: showMacd });
@@ -696,6 +757,7 @@
       const series = chart.addLineSeries({ color: color, lineWidth: 2, title: `EMA ${len}` });
       series.setData(computeEMAArray(lastCandles, len));
       customEMAs.push({ period: len, series, color });
+      saveIndPrefs();
       renderCustomMAList();
     }
 
@@ -704,6 +766,7 @@
       if (idx > -1) {
         chart.removeSeries(customEMAs[idx].series);
         customEMAs.splice(idx, 1);
+        saveIndPrefs();
         renderCustomMAList();
       }
     }
@@ -1305,6 +1368,9 @@
     if (window.innerWidth <= 650) {
       document.getElementById('watchlistPanel').classList.add('hidden');
     }
+    applySavedIndUI();
+    renderCustomMAList();
+    resizeCharts();
     loadWatchlists();
     loadSavedFormulas();
     loadChart();
