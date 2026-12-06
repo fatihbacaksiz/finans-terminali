@@ -30,7 +30,6 @@
     button.alert-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ff9800; }
     button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
     
-    /* İndikatör Menüsü */
     .ind-modal { position: absolute; top: 52px; left: 10px; width: 285px; max-height: 82vh; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
     .ind-modal.open { display: block; }
     .ind-title { font-size: 11px; font-weight: bold; color: #787b86; text-transform: uppercase; margin: 10px 0 6px; border-bottom: 1px solid #2a2e39; padding-bottom: 4px; }
@@ -44,7 +43,6 @@
     .ma-tag { background: #2a2e39; padding: 3px 7px; border-radius: 3px; font-size: 11px; display: flex; align-items: center; gap: 5px; }
     .ma-tag span { color: #ef5350; cursor: pointer; font-weight: bold; }
 
-    /* Yüzen Çizim Ayar Çubuğu (Sağa Uzatma, Renk, Trend Alarmı) */
     .draw-floating-bar {
       position: absolute;
       top: 10px;
@@ -59,15 +57,15 @@
       gap: 6px;
       z-index: 30;
       box-shadow: 0 6px 20px rgba(0,0,0,0.65);
+      white-space: nowrap;
     }
     .draw-floating-bar.visible { display: flex; }
     .dfb-btn { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 4px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; font-weight: 600; }
     .dfb-btn.active { background: #2962ff; color: #fff; border-color: #2962ff; }
     .dfb-btn.alarm { color: #ff9800; }
     .dfb-btn.del { color: #ef5350; }
-    .dfb-color { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff; cursor: pointer; }
+    .dfb-color { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff; cursor: pointer; flex-shrink: 0; }
 
-    /* Modal Genel Yapısı (Tarayıcı & Alarmlar) */
     .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 12px; }
     .modal-overlay.open { display: flex; }
     .modal-box { background: #1e222d; border: 1px solid #363a45; border-radius: 8px; width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.7); }
@@ -89,7 +87,6 @@
     .cf-chip { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 3px 7px; border-radius: 3px; font-size: 11px; font-family: monospace; cursor: pointer; }
     .cf-chip.fn { color: #00bcd4; border-color: #006064; }
     .cf-chip.op { color: #ffeb3b; }
-    .cf-hint { font-size: 11px; color: #787b86; }
     
     .scr-body { flex: 1; overflow-y: auto; padding: 0; }
     .scr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -101,7 +98,6 @@
     .scr-status { padding: 24px; text-align: center; color: #b2b5be; font-size: 13px; }
     
     .workspace { display: flex; height: calc(100vh - 52px); position: relative; }
-    /* TradingView Tarzı Sol Çizim Araç Çubuğu */
     .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 4px; flex-shrink: 0; z-index: 20; overflow-y: auto; }
     .tool-btn { width: 36px; height: 34px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
     .tool-btn:hover { background: #2a2e39; color: #fff; }
@@ -138,7 +134,6 @@
     .wl-del { color: #ef5350; background: none; border: none; font-size: 15px; cursor: pointer; padding: 4px 8px; }
     .wl-empty { padding: 20px 12px; text-align: center; font-size: 12px; color: #787b86; }
     
-    /* Canlı Alarm Bildirim Banner'ı */
     .alarm-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #ff9800; color: #131722; padding: 12px 18px; border-radius: 8px; font-weight: bold; font-size: 14px; z-index: 90; box-shadow: 0 8px 24px rgba(0,0,0,0.8); display: none; align-items: center; gap: 12px; }
     .alarm-toast.show { display: flex; }
 
@@ -149,6 +144,7 @@
       .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 255px; box-shadow: -4px 0 12px rgba(0,0,0,0.6); }
       .ind-modal { top: 86px; left: 10px; width: calc(100vw - 20px); max-width: 300px; }
       .search-dropdown { width: calc(100vw - 20px); max-width: 320px; }
+      .draw-floating-bar { max-width: 92vw; overflow-x: auto; }
     }
   </style>
 </head>
@@ -287,7 +283,6 @@
   </div>
 
   <div class="workspace">
-    <!-- TradingView Tarzı Genişletilmiş Sol Çizim Araç Çubuğu -->
     <div class="sidebar">
       <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="İmleç (Seç / Düzenle / Kaydır)">↖</button>
       <div class="tool-sep"></div>
@@ -297,7 +292,7 @@
       <button class="tool-btn" id="btn-vline" onclick="setTool('vline')" title="Dikey Çizgi">│</button>
       <button class="tool-btn" id="btn-channel" onclick="setTool('channel')" title="Paralel Kanal">⫽</button>
       <div class="tool-sep"></div>
-      <button class="tool-btn" id="btn-rect" onclick="setTool('rect')" title="Dikdörtgen (Bölge)">▭</button>
+      <button class="tool-btn" id="btn-rect" onclick="setTool('rect')" title="Dikdörtgen (Kutu)">▭</button>
       <button class="tool-btn" id="btn-fib" onclick="setTool('fib')" title="Fibonacci Düzeltmesi">☰</button>
       <button class="tool-btn" id="btn-note" onclick="setTool('note')" title="Fiyat / Metin Etiketi">🏷</button>
       <div class="tool-sep"></div>
@@ -312,12 +307,12 @@
 
         <!-- Seçili Çizim İçin Yüzen Ayar Çubuğu -->
         <div class="draw-floating-bar" id="drawFloatingBar">
-          <button class="dfb-btn" id="btnExtendRight" onclick="toggleExtendRight()" title="Çizgiyi Sağa Sonsuza Uzat">→| Sağa Uzat</button>
+          <button class="dfb-btn" id="btnExtendRight" onclick="toggleExtendRight()" title="Sağa Sonsuza Uzat">→| Sağa Uzat</button>
           <span class="dfb-color" style="background:#2962ff" onclick="changeDrawingColor('#2962ff')"></span>
           <span class="dfb-color" style="background:#26a69a" onclick="changeDrawingColor('#26a69a')"></span>
           <span class="dfb-color" style="background:#ef5350" onclick="changeDrawingColor('#ef5350')"></span>
           <span class="dfb-color" style="background:#ffeb3b" onclick="changeDrawingColor('#ffeb3b')"></span>
-          <button class="dfb-btn alarm" onclick="createTrendlineAlert()" title="Bu Çizgiye Kırılım Alarmı Kur">🔔 Alarm</button>
+          <button class="dfb-btn alarm" id="btnTrendAlarm" onclick="createTrendlineAlert()" title="Bu Çizgiye Kırılım Alarmı Kur">🔔 Alarm</button>
           <button class="dfb-btn del" onclick="deleteSelectedOrAll()" title="Çizimi Sil">🗑</button>
         </div>
 
@@ -343,7 +338,6 @@
     </div>
   </div>
 
-  <!-- Tetiklenen Alarm Uyarı Kutusu -->
   <div class="alarm-toast" id="alarmToast">
     <span id="alarmToastText">Alarm Tetiklendi!</span>
     <button onclick="document.getElementById('alarmToast').classList.remove('show')" style="background:#131722; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Tamam</button>
@@ -429,12 +423,29 @@
       }
       renderDrawings();
     });
+    chart.timeScale().subscribeVisibleTimeRangeChange(renderDrawings);
     subChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (range) chart.timeScale().setVisibleLogicalRange(range);
     });
 
+    // Dikey fiyat ölçeği (Y ekseni) değiştiğinde çizgilerin anlık yeniden hizalanması için hafif senkronizasyon döngüsü
+    let lastPriceTop = null;
+    let lastPriceBottom = null;
+    function syncPriceScaleLoop() {
+      if (drawings.length > 0 || activePoints.length > 0) {
+        const pTop = candleSeries.coordinateToPrice(0);
+        const pBot = candleSeries.coordinateToPrice(wrapper.clientHeight);
+        if (pTop !== lastPriceTop || pBot !== lastPriceBottom) {
+          lastPriceTop = pTop;
+          lastPriceBottom = pBot;
+          renderDrawings();
+        }
+      }
+      requestAnimationFrame(syncPriceScaleLoop);
+    }
+    requestAnimationFrame(syncPriceScaleLoop);
+
     let lastCandles = [];
-    let lastDataPayload = null;
     let customEMAs = [];
     const customColors = ['#4caf50', '#00e676', '#ff5252', '#ffd740', '#40c4ff'];
     let savedFormulas = [];
@@ -524,7 +535,6 @@
       else valInput.placeholder = 'Hedef Fiyat';
     }
 
-    // --- ALARM YÖNETİMİ VE CANLI KONTROL ---
     async function loadAlerts() {
       try {
         const res = await fetch('/api/alerts');
@@ -624,15 +634,7 @@
       let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Periyot</th><th>Koşul</th><th>Durum</th><th></th></tr></thead><tbody>`;
       activeAlerts.forEach((a, idx) => {
         const stText = a.triggered ? '<span class="pos">Tetiklendi ✓</span>' : '<span style="color:#ff9800;">Bekliyor...</span>';
-        html += `
-          <tr>
-            <td><strong>${a.symbol}</strong></td>
-            <td>${a.interval || '1d'}</td>
-            <td>${a.label}</td>
-            <td>${stText}</td>
-            <td><button class="wl-del" onclick="deleteAlert(${idx})">✕</button></td>
-          </tr>
-        `;
+        html += `<tr><td><strong>${a.symbol}</strong></td><td>${a.interval || '1d'}</td><td>${a.label}</td><td>${stText}</td><td><button class="wl-del" onclick="deleteAlert(${idx})">✕</button></td></tr>`;
       });
       html += '</tbody></table>';
       body.innerHTML = html;
@@ -687,9 +689,10 @@
         } else if ((a.type === 'trend_above' || a.type === 'trend_below') && a.drawing) {
           const d = a.drawing;
           let targetPrice = d.p1.price;
-          if (d.type !== 'hline' && d.p2 && d.p1.time && d.p2.time && d.p2.time !== d.p1.time) {
-            const slope = (d.p2.price - d.p1.price) / (d.p2.time - d.p1.time);
-            targetPrice = d.p1.price + slope * (curr.time - d.p1.time);
+          const currLogical = candles.length - 1;
+          if (d.type !== 'hline' && d.p2 && d.p1.logical !== undefined && d.p2.logical !== undefined && d.p2.logical !== d.p1.logical) {
+            const slope = (d.p2.price - d.p1.price) / (d.p2.logical - d.p1.logical);
+            targetPrice = d.p1.price + slope * (currLogical - d.p1.logical);
           }
           if (a.type === 'trend_above' && curr.close > targetPrice) hit = true;
           if (a.type === 'trend_below' && curr.close < targetPrice) hit = true;
@@ -705,7 +708,6 @@
       if (changed) saveAlerts();
     }
 
-    // Her 45 saniyede bir aktif grafiği arka planda kontrol et
     setInterval(async () => {
       const pending = activeAlerts.filter(a => !a.triggered);
       if (pending.length === 0) return;
@@ -720,7 +722,6 @@
       }
     }, 45000);
 
-    // --- TARAYICI VE FORMÜL MOTORU ---
     function renderStrategyMenu() {
       const sel = document.getElementById('scanStrategy');
       const prevVal = sel.value;
@@ -870,7 +871,6 @@
       loadChart();
     }
 
-    // --- İNDİKATÖR AÇMA / KAPAMA ---
     function toggleIndicator(name) {
       const checked = document.getElementById(`chk-${name}`).checked;
       indPrefs[name] = checked;
@@ -891,9 +891,7 @@
       const subKeys = ['rsi', 'stoch', 'macd', 'atr'];
       const isNowChecked = document.getElementById(`chk-${type}`).checked;
       if (isNowChecked) {
-        subKeys.forEach(k => {
-          if (k !== type) document.getElementById(`chk-${k}`).checked = false;
-        });
+        subKeys.forEach(k => { if (k !== type) document.getElementById(`chk-${k}`).checked = false; });
       }
       subKeys.forEach(k => { indPrefs[k] = document.getElementById(`chk-${k}`).checked; });
       saveIndPrefs();
@@ -953,7 +951,7 @@
       }, 30);
     }
 
-    // --- TRADINGVIEW TARZI GELİŞMİŞ ÇİZİM MOTORU (SAĞA UZATMA, KANAL, DİKDÖRTGEN, NOT) ---
+    // --- KAYMA YAPMAYAN YÜKSEK HASSASİYETLİ ÇİZİM VE UZATMA MOTORU ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
@@ -1083,12 +1081,17 @@
     function updateFloatingBar() {
       const bar = document.getElementById('drawFloatingBar');
       const extBtn = document.getElementById('btnExtendRight');
+      const alarmBtn = document.getElementById('btnTrendAlarm');
       if (selectedIdx !== -1 && drawings[selectedIdx]) {
         const d = drawings[selectedIdx];
         bar.classList.add('visible');
-        const supportsExtend = ['trend', 'ray'].includes(d.type);
+        // Trend, Işın, Kutu (rect), Kanal (channel) ve Fibonacci için Sağa Uzat butonu aktif
+        const supportsExtend = ['trend', 'ray', 'rect', 'channel', 'fib'].includes(d.type);
         extBtn.style.display = supportsExtend ? 'inline-block' : 'none';
         extBtn.classList.toggle('active', !!(d.extendRight || d.type === 'ray'));
+
+        const supportsAlarm = ['trend', 'ray', 'hline'].includes(d.type);
+        alarmBtn.style.display = supportsAlarm ? 'inline-block' : 'none';
       } else {
         bar.classList.remove('visible');
       }
@@ -1121,18 +1124,28 @@
       return { clientX: e.clientX, clientY: e.clientY };
     }
 
+    // Kesin mum indeksi (logical) ve zaman damgası (time) eşleştirme
     function pixelToChart(x, y) {
-      const logical = chart.timeScale().coordinateToLogical(x);
-      const time = chart.timeScale().coordinateToTime(x);
+      const logicalRaw = chart.timeScale().coordinateToLogical(x);
+      const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
+      let time = chart.timeScale().coordinateToTime(x);
+      if ((time === null || time === undefined) && logical !== null && lastCandles.length > 0) {
+        const idx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
+        time = lastCandles[idx].time;
+      }
       const price = candleSeries.coordinateToPrice(y);
-      return { x, y, logical, time, price };
+      return { logical, time, price };
     }
 
+    // Yakınlaştırma ve uzaklaştırmada sıfır kayma için öncelikle logical indeks kullanır
     function toPixel(pt) {
       let x = null;
-      if (pt.time !== null && pt.time !== undefined) x = chart.timeScale().timeToCoordinate(pt.time);
-      if (x === null && pt.logical !== null && pt.logical !== undefined) x = chart.timeScale().logicalToCoordinate(pt.logical);
-      if (x === null) x = pt.x;
+      if (pt.logical !== null && pt.logical !== undefined) {
+        x = chart.timeScale().logicalToCoordinate(pt.logical);
+      }
+      if ((x === null || isNaN(x)) && pt.time !== null && pt.time !== undefined) {
+        x = chart.timeScale().timeToCoordinate(pt.time);
+      }
       const y = candleSeries.priceToCoordinate(pt.price);
       return { x, y };
     }
@@ -1146,7 +1159,7 @@
     }
 
     function getExtendedEndPixel(c1, c2) {
-      if (c2.x === c1.x) return { x: c2.x, y: c2.y };
+      if (Math.abs(c2.x - c1.x) < 0.001) return { x: c2.x, y: c2.y };
       const slope = (c2.y - c1.y) / (c2.x - c1.x);
       const targetX = canvas.width;
       const targetY = c1.y + slope * (targetX - c1.x);
@@ -1178,13 +1191,17 @@
             const endPt = (d.extendRight || d.type === 'ray') ? getExtendedEndPixel(c1, c2) : c2;
             if (distToSegment(x, y, c1.x, c1.y, endPt.x, endPt.y) <= lineTolerance) return { idx: i, mode: 'move' };
           } else if (d.type === 'channel') {
-            const offset = d.channelOffset || -40;
-            if (distToSegment(x, y, c1.x, c1.y, c2.x, c2.y) <= lineTolerance || distToSegment(x, y, c1.x, c1.y + offset, c2.x, c2.y + offset) <= lineTolerance) {
+            const offset = d.channelOffset || -45;
+            const endTop = d.extendRight ? getExtendedEndPixel(c1, c2) : c2;
+            const endBot = d.extendRight ? getExtendedEndPixel({ x: c1.x, y: c1.y + offset }, { x: c2.x, y: c2.y + offset }) : { x: c2.x, y: c2.y + offset };
+            if (distToSegment(x, y, c1.x, c1.y, endTop.x, endTop.y) <= lineTolerance || distToSegment(x, y, c1.x, c1.y + offset, endBot.x, endBot.y) <= lineTolerance) {
               return { idx: i, mode: 'move' };
             }
           } else if (d.type === 'rect' || d.type === 'fib') {
-            const minX = Math.min(c1.x, c2.x) - 6, maxX = Math.max(c1.x, c2.x) + 6;
-            const minY = Math.min(c1.y, c2.y) - 6, maxY = Math.max(c1.y, c2.y) + 6;
+            const minX = Math.min(c1.x, c2.x) - 6;
+            const maxX = d.extendRight ? canvas.width : (Math.max(c1.x, c2.x) + 6);
+            const minY = Math.min(c1.y, c2.y) - 6;
+            const maxY = Math.max(c1.y, c2.y) + 6;
             if (x >= minX && x <= maxX && y >= minY && y <= maxY) return { idx: i, mode: 'move' };
           }
         }
@@ -1340,6 +1357,14 @@
       ctx.restore();
     }
 
+    function hexToRgba(hex, alpha) {
+      if (!hex || !hex.startsWith('#') || hex.length < 7) return `rgba(38, 166, 154, ${alpha})`;
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
     function renderDrawings() {
       canvas.width = wrapper.clientWidth;
       canvas.height = wrapper.clientHeight;
@@ -1360,7 +1385,7 @@
       all.forEach((d, idx) => {
         const isSelected = (!d.preview && idx === selectedIdx);
         const c1 = toPixel(d.p1);
-        const baseColor = d.color || (d.type === 'hline' ? '#ffeb3b' : '#2962ff');
+        const baseColor = d.color || (d.type === 'hline' ? '#ffeb3b' : (d.type === 'rect' ? '#26a69a' : '#2962ff'));
 
         if (d.type === 'hline') {
           if (c1.y === null) return;
@@ -1384,13 +1409,13 @@
           const label = d.text || d.p1.price.toFixed(2);
           ctx.font = 'bold 12px sans-serif';
           const tw = ctx.measureText(label).width + 14;
-          ctx.fillStyle = isSelected ? '#00e5ff' : '#2962ff';
+          ctx.fillStyle = isSelected ? '#00e5ff' : baseColor;
           ctx.fillRect(c1.x, c1.y - 22, tw, 20);
           ctx.fillStyle = '#ffffff';
           ctx.fillText(label, c1.x + 7, c1.y - 8);
           if (isSelected) drawHandle(c1.x, c1.y);
         } else if ((d.type === 'trend' || d.type === 'ray') && d.p2) {
-          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          const c2 = toPixel(d.p2);
           if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
           const endPt = (d.extendRight || d.type === 'ray') ? getExtendedEndPixel(c1, c2) : c2;
           ctx.strokeStyle = isSelected ? '#00e5ff' : baseColor;
@@ -1398,36 +1423,44 @@
           ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(endPt.x, endPt.y); ctx.stroke();
           if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         } else if (d.type === 'channel' && d.p2) {
-          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          const c2 = toPixel(d.p2);
           if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
           const offset = d.channelOffset || -45;
+          const endTop = d.extendRight ? getExtendedEndPixel(c1, c2) : c2;
+          const endBot = d.extendRight ? getExtendedEndPixel({ x: c1.x, y: c1.y + offset }, { x: c2.x, y: c2.y + offset }) : { x: c2.x, y: c2.y + offset };
+
           ctx.strokeStyle = isSelected ? '#00e5ff' : baseColor;
           ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(c1.x, c1.y + offset); ctx.lineTo(c2.x, c2.y + offset); ctx.stroke();
-          ctx.fillStyle = 'rgba(41, 98, 255, 0.14)';
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(endTop.x, endTop.y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y + offset); ctx.lineTo(endBot.x, endBot.y); ctx.stroke();
+          ctx.fillStyle = hexToRgba(baseColor, 0.14);
           ctx.beginPath();
-          ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y);
-          ctx.lineTo(c2.x, c2.y + offset); ctx.lineTo(c1.x, c1.y + offset);
+          ctx.moveTo(c1.x, c1.y); ctx.lineTo(endTop.x, endTop.y);
+          ctx.lineTo(endBot.x, endBot.y); ctx.lineTo(c1.x, c1.y + offset);
           ctx.closePath(); ctx.fill();
           if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         } else if (d.type === 'rect' && d.p2) {
-          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          const c2 = toPixel(d.p2);
           if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
-          const rx = Math.min(c1.x, c2.x), ry = Math.min(c1.y, c2.y);
-          const rw = Math.abs(c2.x - c1.x), rh = Math.abs(c2.y - c1.y);
-          ctx.fillStyle = 'rgba(38, 166, 154, 0.18)';
+          const rx = Math.min(c1.x, c2.x);
+          const rightEdge = d.extendRight ? canvas.width : Math.max(c1.x, c2.x);
+          const ry = Math.min(c1.y, c2.y);
+          const rw = rightEdge - rx;
+          const rh = Math.abs(c2.y - c1.y);
+
+          ctx.fillStyle = hexToRgba(baseColor, 0.18);
           ctx.fillRect(rx, ry, rw, rh);
-          ctx.strokeStyle = isSelected ? '#00e5ff' : '#26a69a';
+          ctx.strokeStyle = isSelected ? '#00e5ff' : baseColor;
           ctx.lineWidth = isSelected ? 2.5 : 1.5;
           ctx.strokeRect(rx, ry, rw, rh);
           if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         } else if (d.type === 'fib' && d.p2) {
-          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          const c2 = toPixel(d.p2);
           if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
           const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
           const colors = ['#787b86', '#f44336', '#ff9800', '#4caf50', '#00bcd4', '#2196f3', '#787b86'];
-          const startX = Math.min(c1.x, c2.x), endX = Math.max(c1.x, c2.x);
+          const startX = Math.min(c1.x, c2.x);
+          const endX = d.extendRight ? canvas.width : Math.max(c1.x, c2.x);
           const priceDiff = d.p2.price - d.p1.price;
 
           ctx.save(); ctx.setLineDash([4, 4]);
@@ -1456,13 +1489,32 @@
       } catch (err) { document.getElementById('statusText').innerText = 'Kayıt hatası'; }
     }
 
+    // Eski çizimlerde logical indeks yoksa zaman damgasından otomatik onarır
+    function normalizeDrawingPoints(list) {
+      if (!Array.isArray(list) || lastCandles.length === 0) return list || [];
+      return list.map(d => {
+        ['p1', 'p2'].forEach(pk => {
+          if (d[pk] && (d[pk].logical === null || d[pk].logical === undefined) && d[pk].time) {
+            let bestIdx = 0;
+            let minDiff = Infinity;
+            for (let i = 0; i < lastCandles.length; i++) {
+              const diff = Math.abs(lastCandles[i].time - d[pk].time);
+              if (diff < minDiff) { minDiff = diff; bestIdx = i; }
+            }
+            d[pk].logical = bestIdx;
+          }
+        });
+        return d;
+      });
+    }
+
     async function loadSavedDrawings() {
       selectedIdx = -1;
       updateFloatingBar();
       try {
         const res = await fetch(`/api/drawings?key=${encodeURIComponent(currentKey)}`);
         const data = await res.json();
-        drawings = Array.isArray(data) ? data : [];
+        drawings = normalizeDrawingPoints(Array.isArray(data) ? data : []);
       } catch (err) { drawings = []; }
       updateCanvasInteraction();
       renderDrawings();
@@ -1511,7 +1563,6 @@
       if (data.error) { document.getElementById('statusText').innerText = 'Hata: ' + data.error; return; }
 
       lastCandles = data.candles;
-      lastDataPayload = data;
       candleSeries.setData(data.candles);
       ema20Series.setData(data.ema20);
       ema50Series.setData(data.ema50);
