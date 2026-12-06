@@ -83,7 +83,6 @@
     .neg { color: #ef5350; font-weight: bold; }
     .scr-status { padding: 24px; text-align: center; color: #b2b5be; font-size: 13px; }
     
-    /* Çalan Alarmlar Vurgu Kutusu */
     .triggered-section-header { padding: 10px 14px; background: rgba(239, 83, 80, 0.16); border-bottom: 1px solid #ef5350; color: #ff8a80; font-weight: bold; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
     .waiting-section-header { padding: 9px 14px; background: #171b26; border-bottom: 1px solid #2a2e39; color: #787b86; font-weight: bold; font-size: 12px; text-transform: uppercase; }
     .tr-triggered-row { background: rgba(239, 83, 80, 0.08); }
@@ -592,7 +591,7 @@
       try {
         const res = await fetch('/api/alerts');
         const data = await res.json();
-        activeAlerts = Array.isArray(data) ? data : [];
+        activeAlerts = Array.isArray(data) ? data : (Array.isArray(data?.drawings) ? data.drawings : []);
       } catch (e) { activeAlerts = []; }
       updateAlertBadge();
       await checkAllPendingAlerts(true);
@@ -932,7 +931,8 @@
       try {
         const res = await fetch('/api/formulas');
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) savedFormulas = data;
+        const raw = Array.isArray(data) ? data : (Array.isArray(data?.drawings) ? data.drawings : []);
+        if (raw.length > 0) savedFormulas = raw;
       } catch (e) { savedFormulas = [{ name: "PSAR Dönüş + RSI < 55", formula: "CROSS_UP(close, psar) and RSI(14) < 55" }]; }
       renderFormulasDropdown();
       renderStrategyMenu();
@@ -1111,11 +1111,10 @@
     async function loadCustomScripts() {
       try {
         const res = await fetch('/api/custom_indicators');
-        const list = await res.json();
-        if (Array.isArray(list)) {
-          for (const item of list) {
-            await attachCustomScriptSeries(item, false);
-          }
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.drawings) ? data.drawings : []);
+        for (const item of list) {
+          await attachCustomScriptSeries(item, false);
         }
       } catch (e) {}
       renderCustomScriptList();
@@ -1236,8 +1235,9 @@
       try {
         const res = await fetch('/api/watchlist');
         const data = await res.json();
-        if (data && typeof data === 'object' && Object.keys(data).length > 0) {
-          allLists = data;
+        const parsed = (data && typeof data === 'object' && !Array.isArray(data)) ? (data.drawings || data) : null;
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          allLists = parsed;
         }
       } catch (e) {
         allLists = {
@@ -1615,12 +1615,25 @@
     }
 
     function toPixel(pt) {
+      if (!pt) return { x: null, y: null };
       let x = null;
-      if (pt.logical !== null && pt.logical !== undefined) {
+      if (pt.logical !== null && pt.logical !== undefined && !isNaN(pt.logical)) {
         x = chart.timeScale().logicalToCoordinate(pt.logical);
       }
       if ((x === null || isNaN(x)) && pt.time !== null && pt.time !== undefined) {
         x = chart.timeScale().timeToCoordinate(pt.time);
+        if ((x === null || isNaN(x)) && lastCandles.length > 0) {
+          let bestIdx = 0;
+          let minDiff = Infinity;
+          for (let i = 0; i < lastCandles.length; i++) {
+            const diff = Math.abs(lastCandles[i].time - pt.time);
+            if (diff < minDiff) { minDiff = diff; bestIdx = i; }
+          }
+          x = chart.timeScale().logicalToCoordinate(bestIdx);
+        }
+      }
+      if ((x === null || isNaN(x)) && pt.x !== undefined) {
+        x = pt.x;
       }
       const y = candleSeries.priceToCoordinate(pt.price);
       return { x, y };
@@ -2019,7 +2032,6 @@
       }
     }
 
-    // Klavye Kısayolları: Space (Sonraki Hisse), Shift+Space (Önceki Hisse), Delete/Backspace (Çizim Sil)
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement ? document.activeElement.tagName : '';
       const isTyping = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
@@ -2046,7 +2058,6 @@
       renderWatchlistItems();
       document.getElementById('statusText').innerText = `${symbol} yükleniyor...`;
 
-      // Grafik verisi ve çizimleri paralel olarak aynı anda çek
       const [dataRes, drawRes] = await Promise.all([
         fetch(`/api/data?symbol=${encodeURIComponent(symbol)}&interval=${interval}`),
         fetch(`/api/drawings?key=${encodeURIComponent(symbol)}`).catch(() => null)
@@ -2089,7 +2100,8 @@
       if (drawRes) {
         try {
           const dData = await drawRes.json();
-          drawings = normalizeDrawingPoints(Array.isArray(dData) ? dData : []);
+          const rawList = Array.isArray(dData) ? dData : (Array.isArray(dData?.drawings) ? dData.drawings : []);
+          drawings = normalizeDrawingPoints(rawList);
         } catch (e) { drawings = []; }
       } else {
         drawings = [];
