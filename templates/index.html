@@ -295,7 +295,7 @@
   <div class="workspace">
     <div class="sidebar">
       <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="İmleç (Seç / Düzenle / Kaydır)">↖</button>
-      <button class="tool-btn" id="btn-magnet" onclick="toggleMagnet()" title="Mıknatıs Modu (Mum Uçlarına Yapış)">🧲</button>
+      <button class="tool-btn" id="btn-magnet" onclick="toggleMagnet()" title="Kuvvetli Mıknatıs (Mum OHLC Noktalarına Zorunlu Yapış)">🧲</button>
       <div class="tool-sep"></div>
       <button class="tool-btn" id="btn-trend" onclick="setTool('trend')" title="Trend Çizgisi">╱</button>
       <button class="tool-btn" id="btn-ray" onclick="setTool('ray')" title="Sağa Uzayan Işın (Ray)">⟋</button>
@@ -998,7 +998,6 @@
       });
     }
 
-    // --- KENDİ GÖSTERGELERİMİZİ YAZMA VE YÖNETME MOTORU ---
     async function loadCustomScripts() {
       try {
         const res = await fetch('/api/custom_indicators');
@@ -1107,7 +1106,6 @@
       }, 30);
     }
 
-    // --- ÇOKLU TAKİP LİSTESİ, SIRALAMA VE BIST TÜM SENKRONİZASYONU ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
@@ -1354,20 +1352,14 @@
       loadChart();
     }
 
-    // --- MIKNATIS MODU (OHLC YAPIŞMA) VE ÇİZİM MOTORU ---
+    // --- TRADINGVIEW KUVVETLİ MIKNATIS (STRONG MAGNET) VE ÇİZİM MOTORU ---
     let magnetEnabled = false;
     let snapIndicatorPos = null;
 
-    function function toggleMagnet() {
+    function toggleMagnet() {
       magnetEnabled = !magnetEnabled;
       document.getElementById('btn-magnet').classList.toggle('magnet-active', magnetEnabled);
       document.getElementById('statusText').innerText = magnetEnabled ? 'Kuvvetli Mıknatıs Açık: Mum OHLC noktalarına kilitlenir' : 'Mıknatıs Kapalı';
-      snapIndicatorPos = null;
-      renderDrawings();
-    } {
-      magnetEnabled = !magnetEnabled;
-      document.getElementById('btn-magnet').classList.toggle('magnet-active', magnetEnabled);
-      document.getElementById('statusText').innerText = magnetEnabled ? 'Mıknatıs Açık: Mum uçlarına yapışır' : 'Mıknatıs Kapalı';
       snapIndicatorPos = null;
       renderDrawings();
     }
@@ -1481,42 +1473,6 @@
           time = bar.time;
           snapIndicatorPos = { x: barX, y: candleSeries.priceToCoordinate(bestPrice) };
           return { logical: barIdx, time, price };
-        }
-      }
-
-      if ((time === null || time === undefined) && logical !== null && lastCandles.length > 0) {
-        const idx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
-        time = lastCandles[idx].time;
-      }
-      return { logical, time, price };
-    } {
-      const logicalRaw = chart.timeScale().coordinateToLogical(x);
-      const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
-      let time = chart.timeScale().coordinateToTime(x);
-      let price = candleSeries.coordinateToPrice(y);
-      snapIndicatorPos = null;
-
-      if (allowSnap && magnetEnabled && logical !== null && lastCandles.length > 0) {
-        const barIdx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
-        const bar = lastCandles[barIdx];
-        const barX = chart.timeScale().logicalToCoordinate(barIdx);
-        if (bar && barX !== null && Math.abs(x - barX) <= 35) {
-          const candidates = [bar.high, bar.low, bar.open, bar.close];
-          let bestPrice = price;
-          let minPixelDist = 28;
-          candidates.forEach(cPrice => {
-            const cy = candleSeries.priceToCoordinate(cPrice);
-            if (cy !== null && Math.abs(y - cy) < minPixelDist) {
-              minPixelDist = Math.abs(y - cy);
-              bestPrice = cPrice;
-            }
-          });
-          if (minPixelDist < 28) {
-            price = bestPrice;
-            time = bar.time;
-            snapIndicatorPos = { x: barX, y: candleSeries.priceToCoordinate(bestPrice) };
-            return { logical: barIdx, time, price };
-          }
         }
       }
 
@@ -1873,13 +1829,13 @@
         }
       });
 
-      // Mıknatıs kenetlenme hedef halkası
+      // Kuvvetli mıknatıs kenetlenme hedef halkası
       if (snapIndicatorPos && snapIndicatorPos.x !== null && snapIndicatorPos.y !== null) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(snapIndicatorPos.x, snapIndicatorPos.y, 7, 0, Math.PI * 2);
         ctx.strokeStyle = '#ff9800';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
         ctx.restore();
       }
