@@ -43,22 +43,7 @@
     .ma-tag { background: #2a2e39; padding: 3px 7px; border-radius: 3px; font-size: 11px; display: flex; align-items: center; gap: 5px; }
     .ma-tag span { color: #ef5350; cursor: pointer; font-weight: bold; }
 
-    .draw-floating-bar {
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #1e222d;
-      border: 1px solid #363a45;
-      border-radius: 6px;
-      padding: 5px 8px;
-      display: none;
-      align-items: center;
-      gap: 6px;
-      z-index: 30;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.65);
-      white-space: nowrap;
-    }
+    .draw-floating-bar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 5px 8px; display: none; align-items: center; gap: 6px; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,0.65); white-space: nowrap; }
     .draw-floating-bar.visible { display: flex; }
     .dfb-btn { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 4px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; font-weight: 600; }
     .dfb-btn.active { background: #2962ff; color: #fff; border-color: #2962ff; }
@@ -117,21 +102,29 @@
     .sub-chart-wrapper.visible { display: block; }
     #subChart { width: 100%; height: 100%; }
     
-    .watchlist-panel { width: 245px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 35; }
+    /* Takip Listesi Paneli + Yukarı/Aşağı Sıralama */
+    .watchlist-panel { width: 265px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 35; }
     .watchlist-panel.hidden { display: none; }
-    .wl-top { padding: 10px; border-bottom: 1px solid #2a2e39; display: flex; flex-direction: column; gap: 8px; background: #191d27; }
-    .wl-select-row { display: flex; gap: 6px; }
-    .wl-select-row select { flex: 1; font-weight: 600; color: #ffeb3b; }
-    .wl-actions-row { display: flex; gap: 6px; justify-content: space-between; }
-    .wl-btn-sm { flex: 1; padding: 5px 6px; font-size: 11px; border: none; border-radius: 3px; cursor: pointer; font-weight: 600; text-align: center; }
+    .wl-top { padding: 10px; border-bottom: 1px solid #2a2e39; display: flex; flex-direction: column; gap: 7px; background: #191d27; }
+    .wl-select-row { display: flex; gap: 4px; align-items: center; }
+    .wl-select-row select { flex: 1; font-weight: 600; color: #ffeb3b; min-width: 0; }
+    .wl-order-btn { background: #2a2e39; border: 1px solid #363a45; color: #b2b5be; padding: 6px 7px; font-size: 11px; border-radius: 4px; cursor: pointer; }
+    .wl-order-btn:hover { background: #363a45; color: #fff; }
+    .wl-actions-row { display: flex; gap: 5px; justify-content: space-between; }
+    .wl-btn-sm { flex: 1; padding: 5px 5px; font-size: 11px; border: none; border-radius: 3px; cursor: pointer; font-weight: 600; text-align: center; }
     .wl-new-btn { background: #2962ff; color: #fff; }
+    .wl-sync-btn { background: #00897b; color: #fff; }
     .wl-del-list-btn { background: #363a45; color: #ef5350; }
     .wl-add-sym-btn { background: #26a69a; color: #fff; width: 100%; padding: 6px; font-size: 12px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; }
+    .wl-filter-input { width: 100%; padding: 5px 8px; font-size: 12px; background: #131722; border: 1px solid #2a2e39; color: #d1d4dc; }
     .wl-items { flex: 1; overflow-y: auto; }
-    .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; font-size: 13px; user-select: none; }
+    .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-bottom: 1px solid #2a2e39; cursor: pointer; font-size: 13px; user-select: none; gap: 4px; }
     .wl-item:hover, .wl-item:active, .wl-item.active { background: #2a2e39; }
-    .wl-badge { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #b2b5be; margin-right: 6px; }
-    .wl-del { color: #ef5350; background: none; border: none; font-size: 15px; cursor: pointer; padding: 4px 8px; }
+    .wl-badge { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #b2b5be; margin-right: 5px; }
+    .wl-item-actions { display: flex; align-items: center; gap: 2px; }
+    .wl-mv-btn { background: none; border: none; color: #787b86; font-size: 11px; cursor: pointer; padding: 3px 4px; }
+    .wl-mv-btn:hover { color: #fff; }
+    .wl-del { color: #ef5350; background: none; border: none; font-size: 14px; cursor: pointer; padding: 3px 5px; }
     .wl-empty { padding: 20px 12px; text-align: center; font-size: 12px; color: #787b86; }
     
     .alarm-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #ff9800; color: #131722; padding: 12px 18px; border-radius: 8px; font-weight: bold; font-size: 14px; z-index: 90; box-shadow: 0 8px 24px rgba(0,0,0,0.8); display: none; align-items: center; gap: 12px; }
@@ -141,7 +134,7 @@
     @media (max-width: 650px) {
       .workspace { height: calc(100vh - 86px); }
       .status-bar { width: 100%; margin-left: 0; }
-      .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 255px; box-shadow: -4px 0 12px rgba(0,0,0,0.6); }
+      .watchlist-panel { position: absolute; right: 0; top: 0; height: 100%; width: 265px; box-shadow: -4px 0 12px rgba(0,0,0,0.6); }
       .ind-modal { top: 86px; left: 10px; width: calc(100vw - 20px); max-width: 300px; }
       .search-dropdown { width: calc(100vw - 20px); max-width: 320px; }
       .draw-floating-bar { max-width: 92vw; overflow-x: auto; }
@@ -171,7 +164,6 @@
     <span class="status-bar" id="statusText">Hazır</span>
   </div>
 
-  <!-- İndikatörler Penceresi -->
   <div class="ind-modal" id="indModal">
     <div class="ind-title" style="margin-top:0;">Ana Grafik Göstergeleri</div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema20" onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
@@ -198,7 +190,6 @@
     <div class="custom-ma-list" id="customMaList"></div>
   </div>
 
-  <!-- Tarayıcı Penceresi -->
   <div class="modal-overlay" id="screenerOverlay">
     <div class="modal-box">
       <div class="modal-header">
@@ -208,7 +199,8 @@
       <div class="scr-controls">
         <select id="scanScope">
           <option value="active_list">Aktif Takip Listem</option>
-          <option value="all_lists">Tüm Takip Listelerim</option>
+          <option value="all_lists">Tüm Özel Listelerim</option>
+          <option value="bist_all">BIST Tüm (Güncel Borsa İstanbul)</option>
           <option value="bist30">Hazır Havuz: BIST 30 Popüler</option>
           <option value="crypto20">Hazır Havuz: Kripto Top 15</option>
         </select>
@@ -256,7 +248,6 @@
     </div>
   </div>
 
-  <!-- Alarm Yönetim Merkezi Penceresi -->
   <div class="modal-overlay" id="alertsOverlay">
     <div class="modal-box">
       <div class="modal-header">
@@ -305,7 +296,6 @@
         <div id="chart"></div>
         <canvas id="drawCanvas"></canvas>
 
-        <!-- Seçili Çizim İçin Yüzen Ayar Çubuğu -->
         <div class="draw-floating-bar" id="drawFloatingBar">
           <button class="dfb-btn" id="btnExtendRight" onclick="toggleExtendRight()" title="Sağa Sonsuza Uzat">→| Sağa Uzat</button>
           <span class="dfb-color" style="background:#2962ff" onclick="changeDrawingColor('#2962ff')"></span>
@@ -327,12 +317,16 @@
       <div class="wl-top">
         <div class="wl-select-row">
           <select id="listSelector" onchange="changeActiveList()"></select>
+          <button class="wl-order-btn" onclick="moveActiveList(-1)" title="Listeyi Yukarı Taşı">▲</button>
+          <button class="wl-order-btn" onclick="moveActiveList(1)" title="Listeyi Aşağı Taşı">▼</button>
         </div>
         <div class="wl-actions-row">
-          <button class="wl-btn-sm wl-new-btn" onclick="createNewList()">+ Yeni Liste</button>
-          <button class="wl-btn-sm wl-del-list-btn" onclick="deleteCurrentList()">Listeyi Sil</button>
+          <button class="wl-btn-sm wl-new-btn" onclick="createNewList()">+ Yeni</button>
+          <button class="wl-btn-sm wl-sync-btn" onclick="refreshBistAllList()" title="BIST Tüm listesini güncel Borsa İstanbul verisiyle senkronize et">🔄 BIST Tüm</button>
+          <button class="wl-btn-sm wl-del-list-btn" onclick="deleteCurrentList()">Sil</button>
         </div>
         <button class="wl-add-sym-btn" onclick="addCurrentToWatchlist()">+ Aktif Sembolü Bu Listeye Ekle</button>
+        <input type="text" id="wlFilterInput" class="wl-filter-input" placeholder="Liste içinde ara..." oninput="renderWatchlistItems()">
       </div>
       <div class="wl-items" id="wlItems"></div>
     </div>
@@ -348,6 +342,28 @@
     const subWrapper = document.getElementById('subChartWrapper');
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
+
+    function getSessionState() {
+      try {
+        const raw = localStorage.getItem('ft_session_state_v1');
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { symbol: 'BTCUSDT', interval: '1d', activeList: 'Genel Liste' };
+    }
+
+    let sessionState = getSessionState();
+
+    function saveSessionState() {
+      try {
+        sessionState.symbol = document.getElementById('symbol').value.toUpperCase().trim() || 'BTCUSDT';
+        sessionState.interval = document.getElementById('interval').value || '1d';
+        sessionState.activeList = activeListName;
+        localStorage.setItem('ft_session_state_v1', JSON.stringify(sessionState));
+      } catch (e) {}
+    }
+
+    document.getElementById('symbol').value = sessionState.symbol || 'BTCUSDT';
+    document.getElementById('interval').value = sessionState.interval || '1d';
 
     const DEFAULT_IND_PREFS = {
       ema20: true, ema50: true, ema200: false,
@@ -428,7 +444,6 @@
       if (range) chart.timeScale().setVisibleLogicalRange(range);
     });
 
-    // Dikey fiyat ölçeği (Y ekseni) değiştiğinde çizgilerin anlık yeniden hizalanması için hafif senkronizasyon döngüsü
     let lastPriceTop = null;
     let lastPriceBottom = null;
     function syncPriceScaleLoop() {
@@ -502,7 +517,7 @@
       const s = sym.toUpperCase();
       if (s.endsWith('USDT') || s.endsWith('BUSD') || s.endsWith('-USDT')) return 'KRP';
       if (s.endsWith('TRYG') || s.endsWith('=F') || s.endsWith('=X') || s.startsWith('^') || s.endsWith('USD') || s.endsWith('TRY')) return 'EMT';
-      return 'VAR';
+      return 'BIST';
     }
 
     function resetChartScale() {
@@ -842,14 +857,19 @@
       if (scope === 'active_list') targetItems = (allLists[activeListName] || []).map(i => ({ symbol: i.symbol }));
       else if (scope === 'all_lists') {
         const seen = new Set();
-        Object.values(allLists).forEach(arr => arr.forEach(i => { if (!seen.has(i.symbol)) { seen.add(i.symbol); targetItems.push({ symbol: i.symbol }); } }));
+        Object.entries(allLists).forEach(([lname, arr]) => {
+          if (lname === 'BIST Tüm') return;
+          arr.forEach(i => { if (!seen.has(i.symbol)) { seen.add(i.symbol); targetItems.push({ symbol: i.symbol }); } });
+        });
+      } else if (scope === 'bist_all') {
+        targetItems = (allLists['BIST Tüm'] || []).map(i => ({ symbol: i.symbol }));
       } else if (scope === 'bist30') {
         targetItems = ["THYAO","ASELS","GARAN","AKBNK","YKBNK","ISCTR","KCHOL","SAHOL","TUPRS","BIMAS","EREGL","SISE","FROTO","TOASO","TCELL","TTKOM","EKGYO","ENKAI","KOZAL","PETKM","SASA","HEKTS","ARCLK","VESTL","MGROS","PGSUS","TAVHL","DOAS","ALARK","ASTOR"].map(s => ({ symbol: s }));
       } else if (scope === 'crypto20') {
         targetItems = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"].map(s => ({ symbol: s }));
       }
       if (!targetItems.length) { scrBody.innerHTML = '<div class="scr-status">Taranacak sembol yok.</div>'; return; }
-      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor...</div>`;
+      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor, lütfen bekleyin...</div>`;
       try {
         const res = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: targetItems, interval, strategy, custom_formula: customFormula }) });
         const data = await res.json();
@@ -951,19 +971,18 @@
       }, 30);
     }
 
-    // --- KAYMA YAPMAYAN YÜKSEK HASSASİYETLİ ÇİZİM VE UZATMA MOTORU ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
     let mousePos = null;
-    let currentKey = 'BTCUSDT';
+    let currentKey = sessionState.symbol || 'BTCUSDT';
 
     let selectedIdx = -1;
     let dragTarget = null;
     let didDragMove = false;
 
-    let allLists = { "Genel Liste": [] };
-    let activeListName = "Genel Liste";
+    let allLists = { "Genel Liste": [], "BIST Tüm": [] };
+    let activeListName = sessionState.activeList || "Genel Liste";
 
     function toggleWatchlist() { document.getElementById('watchlistPanel').classList.toggle('hidden'); resizeCharts(); }
 
@@ -971,17 +990,52 @@
       try {
         const res = await fetch('/api/watchlist');
         const data = await res.json();
-        if (data && typeof data === 'object' && Object.keys(data).length > 0) allLists = data;
-      } catch (e) { allLists = { "Genel Liste": [{ symbol: 'BTCUSDT' }, { symbol: 'THYAO' }, { symbol: 'XAUTRYG' }] }; }
+        if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+          allLists = data;
+        }
+      } catch (e) {
+        allLists = {
+          "Genel Liste": [{ symbol: 'BTCUSDT' }, { symbol: 'THYAO' }, { symbol: 'XAUTRYG' }],
+          "BIST Tüm": []
+        };
+      }
       const names = Object.keys(allLists);
-      if (!allLists[activeListName]) activeListName = names[0];
-      renderListSelector(); renderWatchlistItems();
+      if (!allLists[activeListName]) {
+        activeListName = names[0];
+      }
+      saveSessionState();
+      renderListSelector();
+      renderWatchlistItems();
+    }
+
+    async function refreshBistAllList() {
+      document.getElementById('statusText').innerText = 'BIST Tüm hisseleri güncelleniyor...';
+      try {
+        const res = await fetch('/api/bist_all?force=1');
+        const data = await res.json();
+        if (Array.isArray(data.symbols) && data.symbols.length > 0) {
+          allLists['BIST Tüm'] = data.symbols.map(s => ({ symbol: s }));
+          activeListName = 'BIST Tüm';
+          saveSessionState();
+          renderListSelector();
+          renderWatchlistItems();
+          document.getElementById('statusText').innerText = `BIST Tüm güncellendi (${data.count} hisse) ✓`;
+        } else {
+          document.getElementById('statusText').innerText = 'BIST listesi alınamadı';
+        }
+      } catch (e) {
+        document.getElementById('statusText').innerText = 'Güncelleme hatası';
+      }
     }
 
     async function saveWatchlists() {
       document.getElementById('statusText').innerText = 'Listeler kaydediliyor...';
       try {
-        await fetch('/api/watchlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lists: allLists }) });
+        await fetch('/api/watchlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lists: allLists })
+        });
         document.getElementById('statusText').innerText = 'Listeler güncellendi ✓';
       } catch (e) {}
     }
@@ -991,60 +1045,175 @@
       sel.innerHTML = '';
       Object.keys(allLists).forEach(name => {
         const opt = document.createElement('option');
-        opt.value = name; opt.innerText = `${name} (${allLists[name].length})`;
+        opt.value = name;
+        opt.innerText = `${name} (${allLists[name].length})`;
         if (name === activeListName) opt.selected = true;
         sel.appendChild(opt);
       });
     }
 
-    function changeActiveList() { activeListName = document.getElementById('listSelector').value; renderWatchlistItems(); }
+    function changeActiveList() {
+      activeListName = document.getElementById('listSelector').value;
+      saveSessionState();
+      renderWatchlistItems();
+    }
+
+    function moveActiveList(direction) {
+      const keys = Object.keys(allLists);
+      const idx = keys.indexOf(activeListName);
+      const targetIdx = idx + direction;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= keys.length) return;
+
+      const temp = keys[idx];
+      keys[idx] = keys[targetIdx];
+      keys[targetIdx] = temp;
+
+      const reordered = {};
+      keys.forEach(k => { reordered[k] = allLists[k]; });
+      allLists = reordered;
+
+      renderListSelector();
+      saveWatchlists();
+    }
+
+    function moveWatchlistItem(index, direction) {
+      const items = allLists[activeListName];
+      if (!items) return;
+      const targetIdx = index + direction;
+      if (targetIdx < 0 || targetIdx >= items.length) return;
+
+      const temp = items[index];
+      items[index] = items[targetIdx];
+      items[targetIdx] = temp;
+
+      renderWatchlistItems();
+      if (activeListName !== 'BIST Tüm') {
+        saveWatchlists();
+      }
+    }
+
     function createNewList() {
       const name = prompt("Yeni takip listesinin adını yazın:");
       if (!name || !name.trim()) return;
-      if (!allLists[name.trim()]) { allLists[name.trim()] = []; activeListName = name.trim(); saveWatchlists(); }
-      else activeListName = name.trim();
-      renderListSelector(); renderWatchlistItems();
+      const cleanName = name.trim();
+      if (!allLists[cleanName]) {
+        allLists[cleanName] = [];
+        activeListName = cleanName;
+        saveSessionState();
+        saveWatchlists();
+      } else {
+        activeListName = cleanName;
+        saveSessionState();
+      }
+      renderListSelector();
+      renderWatchlistItems();
     }
+
     function deleteCurrentList() {
+      if (activeListName === 'BIST Tüm') {
+        alert('"BIST Tüm" sistem listesidir, silinemez.');
+        return;
+      }
       if (Object.keys(allLists).length <= 1 || !confirm(`"${activeListName}" silinsin mi?`)) return;
-      delete allLists[activeListName]; activeListName = Object.keys(allLists)[0];
-      renderListSelector(); renderWatchlistItems(); saveWatchlists();
+      delete allLists[activeListName];
+      activeListName = Object.keys(allLists)[0];
+      saveSessionState();
+      renderListSelector();
+      renderWatchlistItems();
+      saveWatchlists();
     }
 
     function renderWatchlistItems() {
       const container = document.getElementById('wlItems');
       container.innerHTML = '';
-      const items = allLists[activeListName] || [];
-      if (!items.length) { container.innerHTML = '<div class="wl-empty">Bu listede sembol yok.</div>'; return; }
-      items.forEach((item, idx) => {
+      const filterText = (document.getElementById('wlFilterInput')?.value || '').toUpperCase().trim();
+      const rawItems = allLists[activeListName] || [];
+
+      if (!rawItems.length) {
+        container.innerHTML = '<div class="wl-empty">Bu listede sembol yok.</div>';
+        return;
+      }
+
+      rawItems.forEach((item, idx) => {
         const sym = item.symbol.toUpperCase().trim();
+        if (filterText && !sym.includes(filterText)) return;
+
         const div = document.createElement('div');
         div.className = 'wl-item' + (sym === currentKey ? ' active' : '');
+
         const labelArea = document.createElement('div');
         labelArea.style.flex = '1';
         labelArea.innerHTML = `<span class="wl-badge">${getShortBadge(sym)}</span><strong>${sym}</strong>`;
-        labelArea.addEventListener('click', (e) => { e.stopPropagation(); selectFromWatchlist(sym); });
-        const delBtn = document.createElement('button');
-        delBtn.className = 'wl-del'; delBtn.innerText = '✕';
-        delBtn.addEventListener('click', (e) => { e.stopPropagation(); removeFromWatchlist(idx); });
-        div.appendChild(labelArea); div.appendChild(delBtn);
+        labelArea.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFromWatchlist(sym);
+        });
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'wl-item-actions';
+
+        if (!filterText) {
+          const upBtn = document.createElement('button');
+          upBtn.className = 'wl-mv-btn';
+          upBtn.innerText = '▲';
+          upBtn.title = 'Yukarı Taşı';
+          upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveWatchlistItem(idx, -1); });
+
+          const downBtn = document.createElement('button');
+          downBtn.className = 'wl-mv-btn';
+          downBtn.innerText = '▼';
+          downBtn.title = 'Aşağı Taşı';
+          downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveWatchlistItem(idx, 1); });
+
+          actionsDiv.appendChild(upBtn);
+          actionsDiv.appendChild(downBtn);
+        }
+
+        if (activeListName !== 'BIST Tüm') {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'wl-del';
+          delBtn.innerText = '✕';
+          delBtn.addEventListener('click', (e) => { e.stopPropagation(); removeFromWatchlist(idx); });
+          actionsDiv.appendChild(delBtn);
+        }
+
+        div.appendChild(labelArea);
+        div.appendChild(actionsDiv);
         container.appendChild(div);
       });
     }
 
     function addCurrentToWatchlist() {
+      if (activeListName === 'BIST Tüm') {
+        alert('"BIST Tüm" listesi otomatik güncellenir. Kendi özel listelerinizden birini seçip ekleme yapabilirsiniz.');
+        return;
+      }
       const symbol = document.getElementById('symbol').value.toUpperCase().trim();
       if (!symbol) return;
       const items = allLists[activeListName] || [];
       if (!items.some(w => w.symbol.toUpperCase() === symbol)) {
-        items.push({ symbol }); allLists[activeListName] = items;
-        renderListSelector(); renderWatchlistItems(); saveWatchlists();
+        items.push({ symbol });
+        allLists[activeListName] = items;
+        renderListSelector();
+        renderWatchlistItems();
+        saveWatchlists();
       }
     }
-    function removeFromWatchlist(index) { allLists[activeListName].splice(index, 1); renderListSelector(); renderWatchlistItems(); saveWatchlists(); }
+
+    function removeFromWatchlist(index) {
+      allLists[activeListName].splice(index, 1);
+      renderListSelector();
+      renderWatchlistItems();
+      saveWatchlists();
+    }
+
     function selectFromWatchlist(symbol) {
       document.getElementById('symbol').value = symbol;
-      if (window.innerWidth <= 650) { document.getElementById('watchlistPanel').classList.add('hidden'); resizeCharts(); }
+      saveSessionState();
+      if (window.innerWidth <= 650) {
+        document.getElementById('watchlistPanel').classList.add('hidden');
+        resizeCharts();
+      }
       loadChart();
     }
 
@@ -1085,7 +1254,6 @@
       if (selectedIdx !== -1 && drawings[selectedIdx]) {
         const d = drawings[selectedIdx];
         bar.classList.add('visible');
-        // Trend, Işın, Kutu (rect), Kanal (channel) ve Fibonacci için Sağa Uzat butonu aktif
         const supportsExtend = ['trend', 'ray', 'rect', 'channel', 'fib'].includes(d.type);
         extBtn.style.display = supportsExtend ? 'inline-block' : 'none';
         extBtn.classList.toggle('active', !!(d.extendRight || d.type === 'ray'));
@@ -1124,7 +1292,6 @@
       return { clientX: e.clientX, clientY: e.clientY };
     }
 
-    // Kesin mum indeksi (logical) ve zaman damgası (time) eşleştirme
     function pixelToChart(x, y) {
       const logicalRaw = chart.timeScale().coordinateToLogical(x);
       const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
@@ -1137,7 +1304,6 @@
       return { logical, time, price };
     }
 
-    // Yakınlaştırma ve uzaklaştırmada sıfır kayma için öncelikle logical indeks kullanır
     function toPixel(pt) {
       let x = null;
       if (pt.logical !== null && pt.logical !== undefined) {
@@ -1489,7 +1655,6 @@
       } catch (err) { document.getElementById('statusText').innerText = 'Kayıt hatası'; }
     }
 
-    // Eski çizimlerde logical indeks yoksa zaman damgasından otomatik onarır
     function normalizeDrawingPoints(list) {
       if (!Array.isArray(list) || lastCandles.length === 0) return list || [];
       return list.map(d => {
@@ -1555,6 +1720,7 @@
       const interval = document.getElementById('interval').value;
       if (!symbol) return;
       currentKey = symbol;
+      saveSessionState();
       renderWatchlistItems();
       document.getElementById('statusText').innerText = `${symbol} yükleniyor...`;
 

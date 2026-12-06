@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import ast
 import operator
@@ -19,6 +20,59 @@ GRAM_COMMODITIES = {
 }
 
 CURRENCY_CODES = {"USD", "EUR", "TRY", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD", "SEK", "NOK", "RUB", "CNY", "AED", "SAR"}
+
+_BIST_ALL_CACHE = {"symbols": [], "ts": 0}
+
+def fetch_live_bist_all():
+    now = time.time()
+    if _BIST_ALL_CACHE["symbols"] and (now - _BIST_ALL_CACHE["ts"] < 21600):
+        return _BIST_ALL_CACHE["symbols"]
+
+    symbols = set()
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    }
+
+    # Kaynak 1: İş Yatırım Hisseler Tablosu
+    try:
+        res = requests.get(
+            "https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Temel-Degerler-Ve-Oranlar.aspx",
+            headers=headers,
+            timeout=12
+        )
+        if res.status_code == 200:
+            found = re.findall(r'hisse=([A-Z0-9]{3,6})', res.text)
+            for s in found:
+                if s not in ["XU100", "XU030", "XU050", "XBANK", "XUSIN"]:
+                    symbols.add(s)
+    except Exception:
+        pass
+
+    # Kaynak 2: TradingView Türkiye Hisse Tarama API (Yedek / Tamamlayıcı)
+    try:
+        tv_payload = {
+            "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr", "fund"]}],
+            "options": {"lang": "tr"},
+            "symbols": {"query": {"types": []}, "tickers": []},
+            "columns": ["name"],
+            "sort": {"sortBy": "name", "sortOrder": "asc"},
+            "range": [0, 1000]
+        }
+        tv_res = requests.post("https://scanner.tradingview.com/turkey/scan", json=tv_payload, timeout=10).json()
+        for row in tv_res.get("data", []):
+            raw_s = row.get("s", "")
+            if ":" in raw_s:
+                ticker = raw_s.split(":")[1].strip().upper()
+                if re.match(r'^[A-Z0-9]{3,6}$', ticker) and not ticker.startswith("XU"):
+                    symbols.add(ticker)
+    except Exception:
+        pass
+
+    sorted_syms = sorted(list(symbols))
+    if len(sorted_syms) > 50:
+        _BIST_ALL_CACHE["symbols"] = sorted_syms
+        _BIST_ALL_CACHE["ts"] = now
+    return sorted_syms
 
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
@@ -301,38 +355,32 @@ def compute_indicators(df):
     df["sma200"] = df["close"].rolling(window=200).mean()
     df["psar"] = calculate_psar(df["high"].tolist(), df["low"].tolist(), df["close"].tolist())
 
-    # SuperTrend & ATR
     st_val, st_bull, atr_val = calculate_supertrend(df, period=10, multiplier=3.0)
     df["supertrend"] = st_val
     df["st_bull"] = st_bull
     df["atr"] = atr_val
 
-    # VWAP (Kümülatif / Kayar 20 bar hacim ağırlıklı ortalama)
     tp = (df["high"] + df["low"] + df["close"]) / 3.0
     vol = df["volume"].replace(0, 1.0)
     df["vwap"] = (tp * vol).rolling(window=20, min_periods=1).sum() / vol.rolling(window=20, min_periods=1).sum()
 
-    # Bollinger Bantları
     sma20 = df["close"].rolling(window=20).mean()
     std20 = df["close"].rolling(window=20).std()
     df["bb_upper"] = sma20 + (2 * std20)
     df["bb_lower"] = sma20 - (2 * std20)
 
-    # RSI (14)
     delta = df["close"].diff()
     gain = (delta.where(delta > 0, 0)).ewm(alpha=1/14, adjust=False).mean()
     loss = (-delta.where(delta < 0, 0)).ewm(alpha=1/14, adjust=False).mean()
     rs = gain / loss.replace(0, 1e-10)
     df["rsi"] = 100 - (100 / (1 + rs))
 
-    # Stokastik RSI (14, 3, 3)
     rsi_min = df["rsi"].rolling(14).min()
     rsi_max = df["rsi"].rolling(14).max()
     stoch_raw = ((df["rsi"] - rsi_min) / (rsi_max - rsi_min).replace(0, 1e-10)) * 100.0
     df["stoch_k"] = stoch_raw.rolling(3).mean()
     df["stoch_d"] = df["stoch_k"].rolling(3).mean()
 
-    # MACD (12, 26, 9)
     ema12 = df["close"].ewm(span=12, adjust=False).mean()
     ema26 = df["close"].ewm(span=26, adjust=False).mean()
     df["macd"] = ema12 - ema26
@@ -477,6 +525,13 @@ def eval_series_formula(expr_str, df):
 @app.route("/")
 def index():
     return render_template("index.html")
+
+@app.route("/api/bist_all")
+def api_bist_all():
+    if request.args.get("force") == "1":
+        _BIST_ALL_CACHE["ts"] = 0
+    syms = fetch_live_bist_all()
+    return jsonify({"symbols": syms, "count": len(syms)})
 
 @app.route("/api/search")
 def api_search():
@@ -731,7 +786,7 @@ def api_scan():
             return jsonify({"error": f"Formül Hatası: {str(e)}"}), 400
 
     results = []
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=12) as executor:
         futures = [executor.submit(evaluate_symbol, item, interval, strategy, custom_formula) for item in items]
         for future in as_completed(futures):
             res = future.result()
@@ -796,13 +851,17 @@ def handle_drawings():
 
 @app.route("/api/watchlist", methods=["GET", "POST"])
 def handle_watchlist():
+    bist_syms = fetch_live_bist_all()
+    bist_items = [{"symbol": s} for s in bist_syms]
+
     default_lists = {
         "Genel Liste": [
-            {"market": "CRYPTO", "symbol": "BTCUSDT"},
-            {"market": "BIST", "symbol": "THYAO"},
-            {"market": "FOREX", "symbol": "XAUTRYG"},
-            {"market": "FOREX", "symbol": "XAGTRYG"}
-        ]
+            {"symbol": "BTCUSDT"},
+            {"symbol": "THYAO"},
+            {"symbol": "XAUTRYG"},
+            {"symbol": "XAGTRYG"}
+        ],
+        "BIST Tüm": bist_items
     }
     if not GSHEET_URL:
         return jsonify(default_lists) if request.method == "GET" else jsonify({"status": "no_url"})
@@ -811,14 +870,17 @@ def handle_watchlist():
             res = requests.get(GSHEET_URL, params={"key": "WATCHLISTS_V2"}, timeout=10)
             data = res.json()
             if isinstance(data, dict) and len(data) > 0:
+                if bist_items:
+                    data["BIST Tüm"] = bist_items
                 return jsonify(data)
-            old_res = requests.get(GSHEET_URL, params={"key": "WATCHLIST"}, timeout=10).json()
-            if isinstance(old_res, list) and len(old_res) > 0:
-                return jsonify({"Genel Liste": old_res})
             return jsonify(default_lists)
         else:
             payload = request.get_json()
-            requests.post(GSHEET_URL, json={"key": "WATCHLISTS_V2", "drawings": payload.get("lists", {})}, timeout=10)
+            lists_to_save = dict(payload.get("lists", {}))
+            # Google Sheets hucre karakter sinirini asmamak icin BIST Tum haric kullanici listelerini buluta yazar
+            if "BIST Tüm" in lists_to_save and len(lists_to_save["BIST Tüm"]) > 100:
+                del lists_to_save["BIST Tüm"]
+            requests.post(GSHEET_URL, json={"key": "WATCHLISTS_V2", "drawings": lists_to_save}, timeout=10)
             return jsonify({"status": "ok"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
