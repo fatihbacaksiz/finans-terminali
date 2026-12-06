@@ -911,12 +911,16 @@ def api_scan():
             return jsonify({"error": f"Formül Hatası: {str(e)}"}), 400
 
     results = []
-    with ThreadPoolExecutor(max_workers=12) as executor:
+    # Yahoo Finance engelini ve Render zaman aşımını önlemek için 5 iş parçacığı ile dengeli tarama
+    with ThreadPoolExecutor(max_workers=5) as executor:
         futures = [executor.submit(evaluate_symbol, item, interval, strategy, custom_formula) for item in items]
         for future in as_completed(futures):
-            res = future.result()
-            if res:
-                results.append(res)
+            try:
+                res = future.result()
+                if res:
+                    results.append(res)
+            except Exception:
+                continue
 
     results.sort(key=lambda x: x["change"], reverse=True)
     return jsonify({"results": results})
