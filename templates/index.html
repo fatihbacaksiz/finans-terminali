@@ -1358,7 +1358,13 @@
     let magnetEnabled = false;
     let snapIndicatorPos = null;
 
-    function toggleMagnet() {
+    function function toggleMagnet() {
+      magnetEnabled = !magnetEnabled;
+      document.getElementById('btn-magnet').classList.toggle('magnet-active', magnetEnabled);
+      document.getElementById('statusText').innerText = magnetEnabled ? 'Kuvvetli Mıknatıs Açık: Mum OHLC noktalarına kilitlenir' : 'Mıknatıs Kapalı';
+      snapIndicatorPos = null;
+      renderDrawings();
+    } {
       magnetEnabled = !magnetEnabled;
       document.getElementById('btn-magnet').classList.toggle('magnet-active', magnetEnabled);
       document.getElementById('statusText').innerText = magnetEnabled ? 'Mıknatıs Açık: Mum uçlarına yapışır' : 'Mıknatıs Kapalı';
@@ -1444,6 +1450,46 @@
     }
 
     function pixelToChart(x, y, allowSnap = true) {
+      const logicalRaw = chart.timeScale().coordinateToLogical(x);
+      const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
+      let time = chart.timeScale().coordinateToTime(x);
+      let price = candleSeries.coordinateToPrice(y);
+      snapIndicatorPos = null;
+
+      // TradingView Kuvvetli Mıknatıs (Strong Magnet): Dikey mesafe sınırı olmadan en yakın OHLC ucuna zorunlu yapışır
+      if (allowSnap && magnetEnabled && logical !== null && lastCandles.length > 0) {
+        const barIdx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
+        const bar = lastCandles[barIdx];
+        const barX = chart.timeScale().logicalToCoordinate(barIdx);
+        if (bar && barX !== null) {
+          const candidates = [bar.high, bar.low, bar.open, bar.close];
+          let bestPrice = candidates[0];
+          let minPixelDist = Infinity;
+
+          candidates.forEach(cPrice => {
+            const cy = candleSeries.priceToCoordinate(cPrice);
+            if (cy !== null) {
+              const dist = Math.abs(y - cy);
+              if (dist < minPixelDist) {
+                minPixelDist = dist;
+                bestPrice = cPrice;
+              }
+            }
+          });
+
+          price = bestPrice;
+          time = bar.time;
+          snapIndicatorPos = { x: barX, y: candleSeries.priceToCoordinate(bestPrice) };
+          return { logical: barIdx, time, price };
+        }
+      }
+
+      if ((time === null || time === undefined) && logical !== null && lastCandles.length > 0) {
+        const idx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
+        time = lastCandles[idx].time;
+      }
+      return { logical, time, price };
+    } {
       const logicalRaw = chart.timeScale().coordinateToLogical(x);
       const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
       let time = chart.timeScale().coordinateToTime(x);
