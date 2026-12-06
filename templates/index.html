@@ -68,7 +68,7 @@
     .chart-wrapper { position: relative; flex: 1; width: 100%; overflow: hidden; }
     #chart, #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     #drawCanvas { pointer-events: none; z-index: 10; }
-    #drawCanvas.drawing-mode { pointer-events: auto; cursor: crosshair; touch-action: none; }
+    #drawCanvas.interactive { pointer-events: auto; touch-action: none; }
     .sub-chart-wrapper { height: 160px; width: 100%; border-top: 1px solid #2a2e39; position: relative; display: none; }
     .sub-chart-wrapper.visible { display: block; }
     #subChart { width: 100%; height: 100%; }
@@ -202,12 +202,12 @@
 
   <div class="workspace">
     <div class="sidebar">
-      <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="Grafik Kaydır">↖</button>
+      <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="İmleç (Seç / Düzenle / Kaydır)">↖</button>
       <button class="tool-btn" id="btn-trend" onclick="setTool('trend')" title="Trend Çizgisi">╱</button>
       <button class="tool-btn" id="btn-hline" onclick="setTool('hline')" title="Yatay Çizgi">―</button>
       <button class="tool-btn" id="btn-fib" onclick="setTool('fib')" title="Fibonacci">☰</button>
       <button class="tool-btn" onclick="undoLast()" title="Geri Al">↩</button>
-      <button class="tool-btn" onclick="clearDrawings()" title="Temizle">🗑</button>
+      <button class="tool-btn" onclick="deleteSelectedOrAll()" title="Seçili Çizimi Sil / Tümünü Temizle">🗑</button>
     </div>
     
     <div class="charts-column" id="chartsColumn">
@@ -584,11 +584,16 @@
       }, 30);
     }
 
+    // --- GELİŞMİŞ ETKİLEŞİMLİ ÇİZİM VE DÜZENLEME MOTORU ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
     let mousePos = null;
     let currentKey = 'CRYPTO_BTCUSDT';
+
+    let selectedIdx = -1;
+    let dragTarget = null; // { idx, mode: 'p1' | 'p2' | 'move', startX, startY, origP1, origP2 }
+    let didDragMove = false;
 
     let allLists = { "Genel Liste": [] };
     let activeListName = "Genel Liste";
@@ -729,76 +734,235 @@
     function setTool(tool) {
       currentTool = tool;
       activePoints = [];
+      dragTarget = null;
+      if (tool !== 'cursor') selectedIdx = -1;
       document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
       const btn = document.getElementById(`btn-${tool}`);
       if (btn) btn.classList.add('active');
-      canvas.classList.toggle('drawing-mode', tool !== 'cursor');
+      updateCanvasInteraction();
       const hints = {
-        cursor: 'Grafiği kaydırabilirsiniz',
+        cursor: 'Çizimi seçmek/uçtan tutmak için üzerine dokunun',
         trend: 'Başlangıç ve bitiş noktasına dokunun',
         hline: 'Yatay çizgi için bir seviyeye dokunun',
         fib: 'Dip ve tepe noktasına sırayla dokunun'
       };
       document.getElementById('statusText').innerText = hints[tool];
+      renderDrawings();
+    }
+
+    function updateCanvasInteraction() {
+      // Çizim modundayken veya mevcut bir çizim seçiliyken/sürüklenirken canvas etkileşime girer
+      const active = (currentTool !== 'cursor') || (selectedIdx !== -1) || (dragTarget !== null);
+      canvas.classList.toggle('interactive', active);
     }
 
     function getClientXY(e) {
       if (e.touches && e.touches.length > 0) {
         return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
       }
+      if (e.changedTouches && e.changedTouches.length > 0) {
+        return { clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY };
+      }
       return { clientX: e.clientX, clientY: e.clientY };
     }
 
-    function getChartCoords(e) {
+    function pixelToChart(x, y) {
+      const logical = chart.timeScale().coordinateToLogical(x);
+      const time = chart.timeScale().coordinateToTime(x);
+      const price = candleSeries.coordinateToPrice(y);
+      return { x, y, logical, time, price };
+    }
+
+    function toPixel(pt) {
+      let x = null;
+      if (pt.time !== null && pt.time !== undefined) {
+        x = chart.timeScale().timeToCoordinate(pt.time);
+      }
+      if (x === null && pt.logical !== null && pt.logical !== undefined) {
+        x = chart.timeScale().logicalToCoordinate(pt.logical);
+      }
+      if (x === null) x = pt.x;
+      const y = candleSeries.priceToCoordinate(pt.price);
+      return { x, y };
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    function hitTest(x, y) {
+      const handleRadius = 16; // Parmak ve fare için geniş tutma alanı
+      const lineTolerance = 12;
+
+      // Önce seçili çizimin uç noktalarını (tutamaklarını) kontrol et
+      for (let i = drawings.length - 1; i >= 0; i--) {
+        const d = drawings[i];
+        const c1 = toPixel(d.p1);
+        if (c1.y === null) continue;
+
+        if (d.type === 'hline') {
+          if (Math.abs(y - c1.y) <= lineTolerance) return { idx: i, mode: 'move' };
+        } else if (d.p2) {
+          const c2 = toPixel(d.p2);
+          if (c1.x === null || c2.x === null || c2.y === null) continue;
+          if (Math.hypot(x - c1.x, y - c1.y) <= handleRadius) return { idx: i, mode: 'p1' };
+          if (Math.hypot(x - c2.x, y - c2.y) <= handleRadius) return { idx: i, mode: 'p2' };
+
+          if (d.type === 'trend') {
+            if (distToSegment(x, y, c1.x, c1.y, c2.x, c2.y) <= lineTolerance) return { idx: i, mode: 'move' };
+          } else if (d.type === 'fib') {
+            const minX = Math.min(c1.x, c2.x);
+            const maxX = Math.max(c1.x, c2.x);
+            const minY = Math.min(c1.y, c2.y) - 8;
+            const maxY = Math.max(c1.y, c2.y) + 8;
+            if (x >= minX && x <= maxX && y >= minY && y <= maxY) return { idx: i, mode: 'move' };
+          }
+        }
+      }
+      return null;
+    }
+
+    // Grafik konteynerine tıklama/dokunma dinleyicisi (İmleç modundayken çizim yakalamak için)
+    wrapper.addEventListener('mousedown', onPointerDown);
+    wrapper.addEventListener('touchstart', onPointerDown, { passive: false });
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('touchmove', onPointerMove, { passive: false });
+    window.addEventListener('mouseup', onPointerUp);
+    window.addEventListener('touchend', onPointerUp);
+
+    function onPointerDown(e) {
       const rect = canvas.getBoundingClientRect();
       const { clientX, clientY } = getClientXY(e);
       const x = clientX - rect.left;
       const y = clientY - rect.top;
-      const time = chart.timeScale().coordinateToTime(x);
-      const price = candleSeries.coordinateToPrice(y);
-      return { x, y, time, price };
-    }
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
 
-    function handleMove(e) {
-      if (currentTool === 'cursor') return;
-      if (e.cancelable) e.preventDefault();
-      mousePos = getChartCoords(e);
-      renderDrawings();
-    }
+      // 1. Yeni Çizim Modu
+      if (currentTool !== 'cursor') {
+        if (e.cancelable) e.preventDefault();
+        const pt = pixelToChart(x, y);
+        if (pt.price === null) return;
 
-    function handlePointSelect(e) {
-      if (currentTool === 'cursor') return;
-      if (e.cancelable) e.preventDefault();
-      const pt = getChartCoords(e);
-      if (pt.price === null) return;
-
-      if (currentTool === 'hline') {
-        drawings.push({ type: 'hline', p1: pt });
-        saveDrawings();
-        setTool('cursor');
-      } else {
-        activePoints.push(pt);
-        if (activePoints.length === 2) {
-          drawings.push({ type: currentTool, p1: activePoints[0], p2: activePoints[1] });
-          activePoints = [];
+        if (currentTool === 'hline') {
+          drawings.push({ type: 'hline', p1: pt });
+          selectedIdx = drawings.length - 1;
           saveDrawings();
           setTool('cursor');
         } else {
-          document.getElementById('statusText').innerText = 'Şimdi 2. noktaya dokunun';
+          activePoints.push(pt);
+          if (activePoints.length === 2) {
+            drawings.push({ type: currentTool, p1: activePoints[0], p2: activePoints[1] });
+            activePoints = [];
+            selectedIdx = drawings.length - 1;
+            saveDrawings();
+            setTool('cursor');
+          } else {
+            document.getElementById('statusText').innerText = 'Şimdi 2. noktaya dokunun';
+          }
         }
+        renderDrawings();
+        return;
       }
-      renderDrawings();
+
+      // 2. İmleç Modu: Mevcut çizimi seçme veya ucundan/gövdesinden tutup sürükleme
+      const hit = hitTest(x, y);
+      if (hit) {
+        if (e.cancelable) e.preventDefault();
+        selectedIdx = hit.idx;
+        const d = drawings[selectedIdx];
+        dragTarget = {
+          idx: selectedIdx,
+          mode: hit.mode,
+          startX: x,
+          startY: y,
+          origC1: toPixel(d.p1),
+          origC2: d.p2 ? toPixel(d.p2) : null
+        };
+        didDragMove = false;
+        updateCanvasInteraction();
+        document.getElementById('statusText').innerText = 'Çizim seçildi: Uçlarından veya ortasından sürükleyebilirsiniz';
+        renderDrawings();
+      } else if (selectedIdx !== -1) {
+        // Boş alana tıklandıysa seçimi kaldır ve grafiği serbest bırak
+        selectedIdx = -1;
+        dragTarget = null;
+        updateCanvasInteraction();
+        document.getElementById('statusText').innerText = 'Grafiği kaydırabilirsiniz';
+        renderDrawings();
+      }
     }
 
-    canvas.addEventListener('mousemove', handleMove);
-    canvas.addEventListener('touchmove', handleMove, { passive: false });
-    canvas.addEventListener('click', handlePointSelect);
-    canvas.addEventListener('touchstart', handlePointSelect, { passive: false });
+    function onPointerMove(e) {
+      const rect = canvas.getBoundingClientRect();
+      const { clientX, clientY } = getClientXY(e);
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
 
-    function toPixel(pt) {
-      const x = pt.time ? chart.timeScale().timeToCoordinate(pt.time) : pt.x;
-      const y = candleSeries.priceToCoordinate(pt.price);
-      return { x, y };
+      // Yeni çizim önizlemesi
+      if (currentTool !== 'cursor') {
+        mousePos = pixelToChart(x, y);
+        renderDrawings();
+        return;
+      }
+
+      // Seçili çizimi sürükleyerek güncelleme
+      if (dragTarget) {
+        if (e.cancelable) e.preventDefault();
+        didDragMove = true;
+        const d = drawings[dragTarget.idx];
+
+        if (dragTarget.mode === 'p1') {
+          const newPt = pixelToChart(x, y);
+          if (newPt.price !== null) d.p1 = newPt;
+        } else if (dragTarget.mode === 'p2' && d.p2) {
+          const newPt = pixelToChart(x, y);
+          if (newPt.price !== null) d.p2 = newPt;
+        } else if (dragTarget.mode === 'move') {
+          const dx = x - dragTarget.startX;
+          const dy = y - dragTarget.startY;
+          const newP1 = pixelToChart(dragTarget.origC1.x + dx, dragTarget.origC1.y + dy);
+          if (newP1.price !== null) d.p1 = newP1;
+          if (d.p2 && dragTarget.origC2) {
+            const newP2 = pixelToChart(dragTarget.origC2.x + dx, dragTarget.origC2.y + dy);
+            if (newP2.price !== null) d.p2 = newP2;
+          }
+        }
+        renderDrawings();
+        return;
+      }
+
+      // Masaüstünde çizim üzerine gelince imleç şeklini değiştir
+      if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
+        const hover = hitTest(x, y);
+        wrapper.style.cursor = hover ? (hover.mode === 'move' ? 'move' : 'grab') : 'default';
+      }
+    }
+
+    function onPointerUp() {
+      if (dragTarget) {
+        if (didDragMove) {
+          saveDrawings();
+        }
+        dragTarget = null;
+        didDragMove = false;
+        updateCanvasInteraction();
+      }
+    }
+
+    function drawHandle(x, y) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#2962ff';
+      ctx.stroke();
+      ctx.restore();
     }
 
     function renderDrawings() {
@@ -811,29 +975,37 @@
         all.push({ type: currentTool, p1: activePoints[0], p2: mousePos, preview: true });
       }
 
-      all.forEach(d => {
+      all.forEach((d, idx) => {
+        const isSelected = (!d.preview && idx === selectedIdx);
         const c1 = toPixel(d.p1);
         if (c1.y === null) return;
 
         if (d.type === 'hline') {
-          ctx.strokeStyle = '#ffeb3b';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = isSelected ? '#ffffff' : '#ffeb3b';
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
           ctx.beginPath();
           ctx.moveTo(0, c1.y);
           ctx.lineTo(canvas.width, c1.y);
           ctx.stroke();
           ctx.fillStyle = '#ffeb3b';
-          ctx.font = '11px sans-serif';
+          ctx.font = 'bold 11px sans-serif';
           ctx.fillText(d.p1.price.toFixed(2), 10, c1.y - 4);
+          if (isSelected) {
+            drawHandle(canvas.width / 2, c1.y);
+          }
         } else if (d.type === 'trend' && d.p2) {
           const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
           if (c1.x === null || c2.x === null || c2.y === null) return;
-          ctx.strokeStyle = '#2962ff';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = isSelected ? '#00e5ff' : '#2962ff';
+          ctx.lineWidth = isSelected ? 3 : 2;
           ctx.beginPath();
           ctx.moveTo(c1.x, c1.y);
           ctx.lineTo(c2.x, c2.y);
           ctx.stroke();
+          if (isSelected) {
+            drawHandle(c1.x, c1.y);
+            drawHandle(c2.x, c2.y);
+          }
         } else if (d.type === 'fib' && d.p2) {
           const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
           if (c1.x === null || c2.x === null || c2.y === null) return;
@@ -843,19 +1015,35 @@
           const endX = Math.max(c1.x, c2.x);
           const priceDiff = d.p2.price - d.p1.price;
 
-          levels.forEach((lvl, idx) => {
+          // İki uç arasında kesikli referans çizgisi
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255,255,255,0.25)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(c1.x, c1.y);
+          ctx.lineTo(c2.x, c2.y);
+          ctx.stroke();
+          ctx.restore();
+
+          levels.forEach((lvl, lIdx) => {
             const y = c1.y + (c2.y - c1.y) * lvl;
             const lvlPrice = d.p1.price + priceDiff * lvl;
-            ctx.strokeStyle = colors[idx];
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = colors[lIdx];
+            ctx.lineWidth = isSelected ? 1.5 : 1;
             ctx.beginPath();
             ctx.moveTo(startX, y);
             ctx.lineTo(endX, y);
             ctx.stroke();
-            ctx.fillStyle = colors[idx];
+            ctx.fillStyle = colors[lIdx];
             ctx.font = '11px sans-serif';
             ctx.fillText(`${lvl} (${lvlPrice.toFixed(2)})`, startX + 4, y - 3);
           });
+
+          if (isSelected) {
+            drawHandle(c1.x, c1.y);
+            drawHandle(c2.x, c2.y);
+          }
         }
       });
     }
@@ -875,6 +1063,7 @@
     }
 
     async function loadSavedDrawings() {
+      selectedIdx = -1;
       try {
         const res = await fetch(`/api/drawings?key=${encodeURIComponent(currentKey)}`);
         const data = await res.json();
@@ -882,20 +1071,42 @@
       } catch (err) {
         drawings = [];
       }
+      updateCanvasInteraction();
       renderDrawings();
     }
 
     function undoLast() {
       drawings.pop();
+      selectedIdx = -1;
+      updateCanvasInteraction();
       saveDrawings();
       renderDrawings();
     }
 
-    function clearDrawings() {
-      drawings = [];
-      saveDrawings();
-      renderDrawings();
+    function deleteSelectedOrAll() {
+      if (selectedIdx !== -1 && drawings[selectedIdx]) {
+        drawings.splice(selectedIdx, 1);
+        selectedIdx = -1;
+        updateCanvasInteraction();
+        saveDrawings();
+        renderDrawings();
+        document.getElementById('statusText').innerText = 'Seçili çizim silindi';
+      } else if (drawings.length > 0) {
+        if (!confirm("Bu grafikteki tüm çizimleri silmek istiyor musunuz?")) return;
+        drawings = [];
+        selectedIdx = -1;
+        updateCanvasInteraction();
+        saveDrawings();
+        renderDrawings();
+      }
     }
+
+    // Klavyeden Delete / Backspace ile seçili çizimi silme
+    window.addEventListener('keydown', (e) => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdx !== -1 && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        deleteSelectedOrAll();
+      }
+    });
 
     window.addEventListener('resize', resizeCharts);
 
