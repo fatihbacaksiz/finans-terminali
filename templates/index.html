@@ -984,7 +984,7 @@
       await syncFormulasToCloud();
     }
 
-    async function runScreener() {
+async function runScreener() {
       const scope = document.getElementById('scanScope').value;
       const interval = document.getElementById('scanInterval').value;
       let strategy = document.getElementById('scanStrategy').value;
@@ -1010,104 +1010,59 @@
         targetItems = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"].map(s => ({ symbol: s }));
       }
       if (!targetItems.length) { scrBody.innerHTML = '<div class="scr-status">Taranacak sembol yok.</div>'; return; }
-      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor, lütfen bekleyin...</div>`;
-      try {
-        const res = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: targetItems, interval, strategy, custom_formula: customFormula }) });
-        const data = await res.json();
-        if (data.error) { scrBody.innerHTML = `<div class="scr-status" style="color:#ef5350;">${data.error}</div>`; return; }
-        const results = data.results || [];
-        if (!results.length) { scrBody.innerHTML = '<div class="scr-status">Eşleşen varlık bulunamadı.</div>'; return; }
-        let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Fiyat</th><th>Değişim</th><th>RSI</th><th>Detay</th></tr></thead><tbody>`;
-        results.forEach(r => {
-          html += `<tr onclick="openFromScreener('${r.symbol}', '${interval}')"><td><span class="wl-badge">${getShortBadge(r.symbol)}</span><strong>${r.symbol}</strong></td><td>${r.price}</td><td class="${r.change>=0?'pos':'neg'}">${r.change>=0?'+':''}${r.change}%</td><td>${r.rsi}</td><td style="color:#00bcd4;">${r.note}</td></tr>`;
-        });
-        scrBody.innerHTML = html + '</tbody></table>';
-      } catch (e) { scrBody.innerHTML = '<div class="scr-status">Bağlantı hatası.</div>'; }
-    }
 
-    function openFromScreener(symbol, interval) {
-      document.getElementById('symbol').value = symbol;
-      document.getElementById('interval').value = interval;
-      toggleScreener();
-      loadChart();
-    }
+      // Hazır stratejilerde BIST Tüm tek istekte (0.5 sn), özel formülde 15'erli paketlerle taranır
+      const useSingleFastCall = (strategy !== 'custom' && strategy !== 'supertrend_buy');
+      const BATCH_SIZE = useSingleFastCall ? 1000 : 15;
+      let allResults = [];
+      let failedBatches = 0;
 
-    function toggleIndicator(name) {
-      const checked = document.getElementById(`chk-${name}`).checked;
-      indPrefs[name] = checked;
-      saveIndPrefs();
-      const map = {
-        volume: volumeSeries,
-        ema20: ema20Series, ema50: ema50Series, ema200: ema200Series,
-        sma50: sma50Series, sma200: sma200Series, vwap: vwapSeries,
-        supertrend: supertrendSeries, psar: psarSeries
-      };
-      if (map[name]) map[name].applyOptions({ visible: checked });
-      if (name === 'bb') {
-        bbUpperSeries.applyOptions({ visible: checked });
-        bbLowerSeries.applyOptions({ visible: checked });
+      for (let i = 0; i < targetItems.length; i += BATCH_SIZE) {
+        const batch = targetItems.slice(i, i + BATCH_SIZE);
+        const scannedCount = Math.min(i + BATCH_SIZE, targetItems.length);
+        scrBody.innerHTML = `<div class="scr-status">Taranıyor: <strong>${scannedCount} / ${targetItems.length}</strong> varlık (Bulunan: ${allResults.length})...</div>`;
+
+        try {
+          const res = await fetch('/api/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: batch, interval, strategy, custom_formula: customFormula })
+          });
+
+          if (!res.ok) {
+            failedBatches++;
+            continue;
+          }
+
+          const data = await res.json();
+          if (data.error) {
+            scrBody.innerHTML = `<div class="scr-status" style="color:#ef5350;">${data.error}</div>`;
+            return;
+          }
+          if (Array.isArray(data.results)) {
+            allResults = allResults.concat(data.results);
+          }
+        } catch (e) {
+          failedBatches++;
+        }
       }
-    }
 
-    function toggleSubIndicator(type) {
-      const subKeys = ['rsi', 'stoch', 'macd', 'atr'];
-      const isNowChecked = document.getElementById(`chk-${type}`).checked;
-      if (isNowChecked) {
-        subKeys.forEach(k => { if (k !== type) document.getElementById(`chk-${k}`).checked = false; });
+      if (allResults.length === 0) {
+        if (failedBatches > 0 && failedBatches >= Math.ceil(targetItems.length / BATCH_SIZE)) {
+          scrBody.innerHTML = '<div class="scr-status" style="color:#ef5350;">Sunucuya bağlanılamadı. Sayfayı yenileyip birkaç saniye sonra tekrar deneyin.</div>';
+        } else {
+          scrBody.innerHTML = '<div class="scr-status">Seçilen kriterlere uyan varlık bulunamadı. (Test için stratejiyi "Filtresiz" yapıp verileri doğrulayabilirsiniz)</div>';
+        }
+        return;
       }
-      subKeys.forEach(k => { indPrefs[k] = document.getElementById(`chk-${k}`).checked; });
-      saveIndPrefs();
 
-      rsiSeries.applyOptions({ visible: indPrefs.rsi });
-      stochKSeries.applyOptions({ visible: indPrefs.stoch });
-      stochDSeries.applyOptions({ visible: indPrefs.stoch });
-      macdHistSeries.applyOptions({ visible: indPrefs.macd });
-      macdLineSeries.applyOptions({ visible: indPrefs.macd });
-      macdSigSeries.applyOptions({ visible: indPrefs.macd });
-      atrSeries.applyOptions({ visible: indPrefs.atr });
-
-      if (indPrefs.rsi || indPrefs.stoch || indPrefs.macd || indPrefs.atr || customScripts.some(s => s.pane === 'sub')) {
-        subWrapper.classList.add('visible');
-      } else {
-        subWrapper.classList.remove('visible');
-      }
-      resizeCharts();
-    }
-
-    function computeEMAArray(candles, period) {
-      if (!candles.length) return [];
-      const k = 2 / (period + 1);
-      let ema = candles[0].close;
-      return candles.map(c => { ema = c.close * k + ema * (1 - k); return { time: c.time, value: Number(ema.toFixed(4)) }; });
-    }
-
-    function addCustomEMA() {
-      const len = parseInt(document.getElementById('customMaLen').value);
-      if (!len || len < 2 || len > 500 || customEMAs.some(m => m.period === len)) return;
-      const color = customColors[customEMAs.length % customColors.length];
-      const series = chart.addLineSeries({ color, lineWidth: 2, title: `EMA ${len}` });
-      series.setData(computeEMAArray(lastCandles, len));
-      customEMAs.push({ period: len, series, color });
-      saveIndPrefs();
-      renderCustomMAList();
-    }
-
-    function removeCustomEMA(period) {
-      const idx = customEMAs.findIndex(m => m.period === period);
-      if (idx > -1) { chart.removeSeries(customEMAs[idx].series); customEMAs.splice(idx, 1); saveIndPrefs(); renderCustomMAList(); }
-    }
-
-    function renderCustomMAList() {
-      const box = document.getElementById('customMaList');
-      box.innerHTML = '';
-      customEMAs.forEach(m => {
-        const tag = document.createElement('div');
-        tag.className = 'ma-tag';
-        tag.innerHTML = `<i class="ind-dot" style="background:${m.color}"></i> EMA ${m.period} <span onclick="removeCustomEMA(${m.period})">✕</span>`;
-        box.appendChild(tag);
+      allResults.sort((a, b) => b.change - a.change);
+      let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Fiyat</th><th>Değişim</th><th>RSI</th><th>Detay</th></tr></thead><tbody>`;
+      allResults.forEach(r => {
+        html += `<tr onclick="openFromScreener('${r.symbol}', '${interval}')"><td><span class="wl-badge">${getShortBadge(r.symbol)}</span><strong>${r.symbol}</strong></td><td>${r.price}</td><td class="${r.change>=0?'pos':'neg'}">${r.change>=0?'+':''}${r.change}%</td><td>${r.rsi}</td><td style="color:#00bcd4;">${r.note}</td></tr>`;
       });
+      scrBody.innerHTML = html + '</tbody></table>';
     }
-
     async function loadCustomScripts() {
       try {
         const res = await fetch('/api/custom_indicators');

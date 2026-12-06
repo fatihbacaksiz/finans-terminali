@@ -886,6 +886,190 @@ def evaluate_symbol(item, interval, strategy, custom_formula=""):
         return None
     return None
 
+    def fast_scan_bist_via_tv(symbols_set, interval, strategy):
+    tf_map = {"15m": "|15", "1h": "|60", "4h": "|240", "1d": "", "1wk": "|1W"}
+    tf = tf_map.get(interval, "")
+
+    cols = [
+        "name",
+        f"close{tf}",
+        f"change{tf}",
+        f"RSI{tf}",
+        f"EMA20{tf}",
+        f"EMA50{tf}",
+        f"P.SAR{tf}",
+        f"MACD.macd{tf}",
+        f"MACD.signal{tf}",
+        f"BB.lower{tf}"
+    ]
+
+    try:
+        res = requests.post(
+            "https://scanner.tradingview.com/turkey/scan",
+            json={
+                "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr"]}],
+                "options": {"lang": "tr"},
+                "symbols": {"query": {"types": []}, "tickers": []},
+                "columns": cols,
+                "range": [0, 1000]
+            },
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=10
+        ).json()
+    except Exception:
+        return None
+
+    rows = res.get("data", [])
+    if not rows:
+        return None
+
+    matched_list = []
+    for r in rows:
+        full_s = r.get("s", "")
+        if ":" not in full_s:
+            continue
+        exch, sym = full_s.split(":", 1)
+        sym = sym.upper()
+        if exch != "BIST" or (symbols_set and sym not in symbols_set):
+            continue
+
+        d = r.get("d", [])
+        if len(d) < 10 or d[1] is None:
+            continue
+
+        close_val = float(d[1])
+        chg_val = round(float(d[2] or 0), 2)
+        rsi_val = round(float(d[3]), 1) if d[3] is not None else 50.0
+        ema20 = d[4]
+        ema50 = d[5]
+        psar = d[6]
+        macd_v = d[7]
+        macd_s = d[8]
+        bb_low = d[9]
+
+        matched = False
+        note = ""
+
+        if strategy == "all":
+            matched = True
+            note = f"RSI: {rsi_val}"
+        elif strategy == "psar_buy" and psar is not None and close_val > float(psar):
+            matched = True
+            note = f"PSAR Destek: {round(float(psar), 2)}"
+        elif strategy == "ema_bull" and ema20 is not None and ema50 is not None:
+            if float(ema20) > float(ema50) and close_val > float(ema20):
+                matched = True
+                note = f"EMA20 > EMA50 | RSI: {rsi_val}"
+        elif strategy == "ema_cross_up" and ema20 is not None and ema50 is not None:
+            if float(ema20) > float(ema50) and abs(float(ema20) - float(ema50)) / close_val < 0.015:
+                matched = True
+                note = f"EMA 20/50 Yükseliş Bölgesi | RSI: {rsi_val}"
+        elif strategy == "rsi_oversold" and rsi_val < 35:
+            matched = True
+            note = f"Düşük RSI: {rsi_val}"
+        elif strategy == "rsi_overbought" and rsi_val > 70:
+            matched = True
+            note = f"Yüksek RSI: {rsi_val}"
+        elif strategy == "macd_bull" and macd_v is not None and macd_s is not None:
+            if float(macd_v) > float(macd_s):
+                matched = True
+                note = f"MACD Pozitif | RSI: {rsi_val}"
+        elif strategy == "bb_lower" and bb_low is not None:
+            if close_val <= float(bb_low) * 1.015:
+                matched = True
+                note = f"BB Alt Bant Yakını ({round(float(bb_low), 2)})"
+
+        if matched:
+            matched_list.append({
+                "market": "BIST",
+                "symbol": sym,
+                "price": round(close_val, 4),
+                "change": chg_val,
+                "rsi": rsi_val,
+                "note": note
+            })
+
+    return matched_list
+
+def evaluate_symbol(item, interval, strategy, custom_formula=""):
+    market = item.get("market", "")
+    symbol = item.get("symbol", "").upper().strip()
+    if not symbol:
+        return None
+    try:
+        df = fetch_universal_df(symbol, market, interval, target_bars=250)
+        if df.empty or len(df) < 30:
+            return None
+        df = compute_indicators(df)
+
+        curr = df.iloc[-1]
+        prev = df.iloc[-2]
+        price = round(float(curr["close"]), 4)
+        change_pct = round(((float(curr["close"]) - float(prev["close"])) / float(prev["close"])) * 100, 2)
+        rsi_val = round(float(curr["rsi"]), 1) if pd.notna(curr["rsi"]) else 50.0
+
+        matched = False
+        note = ""
+
+        if strategy == "custom" and custom_formula.strip():
+            if eval_series_formula(custom_formula, df):
+                matched = True
+                note = f"Formül Eşleşti | RSI: {rsi_val}"
+        elif strategy == "all":
+            matched = True
+            note = f"RSI: {rsi_val}"
+        elif strategy == "psar_buy":
+            if pd.notna(curr["psar"]) and curr["close"] > curr["psar"]:
+                fresh = pd.notna(prev["psar"]) and prev["close"] <= prev["psar"]
+                matched = True
+                note = "Yeni PSAR AL Kesişimi!" if fresh else f"PSAR Destek: {round(curr['psar'], 2)}"
+        elif strategy == "supertrend_buy":
+            if bool(curr["st_bull"]):
+                fresh = not bool(prev["st_bull"])
+                matched = True
+                note = "Yeni SuperTrend AL!" if fresh else f"SuperTrend Destek: {round(curr['supertrend'], 2)}"
+        elif strategy == "ema_bull":
+            if curr["ema20"] > curr["ema50"] and curr["close"] > curr["ema20"]:
+                matched = True
+                note = f"EMA20 > EMA50 | RSI: {rsi_val}"
+        elif strategy == "ema_cross_up":
+            if prev["ema20"] <= prev["ema50"] and curr["ema20"] > curr["ema50"]:
+                matched = True
+                note = "EMA 20/50 Altın Kesişim"
+        elif strategy == "rsi_oversold":
+            if rsi_val < 35:
+                matched = True
+                note = f"Düşük RSI: {rsi_val}"
+        elif strategy == "rsi_overbought":
+            if rsi_val > 70:
+                matched = True
+                note = f"Yüksek RSI: {rsi_val}"
+        elif strategy == "macd_bull":
+            if pd.notna(curr["macd"]) and pd.notna(curr["macd_signal"]):
+                if prev["macd"] <= prev["macd_signal"] and curr["macd"] > curr["macd_signal"]:
+                    matched = True
+                    note = "MACD Yukarı Kesişim"
+                elif curr["macd_hist"] > 0 and prev["macd_hist"] <= 0:
+                    matched = True
+                    note = "MACD Histogram Pozitif"
+        elif strategy == "bb_lower":
+            if pd.notna(curr["bb_lower"]) and curr["close"] <= curr["bb_lower"] * 1.015:
+                matched = True
+                note = f"BB Alt Bant Yakını ({round(curr['bb_lower'], 2)})"
+
+        if matched:
+            return {
+                "market": market or "VARLIK",
+                "symbol": symbol,
+                "price": price,
+                "change": change_pct,
+                "rsi": rsi_val,
+                "note": note
+            }
+    except Exception:
+        return None
+    return None
+
 @app.route("/api/scan", methods=["POST"])
 def api_scan():
     body = request.get_json() or {}
@@ -910,17 +1094,41 @@ def api_scan():
         except Exception as e:
             return jsonify({"error": f"Formül Hatası: {str(e)}"}), 400
 
+    # Hazır stratejilerde BIST hisselerini tek HTTP isteğiyle saniyede tara
+    bist_all_set = set(fetch_live_bist_all())
+    tv_supported = {"all", "psar_buy", "ema_bull", "ema_cross_up", "rsi_oversold", "rsi_overbought", "macd_bull", "bb_lower"}
+
+    bist_targets = []
+    other_targets = []
+    for it in items:
+        s = it.get("symbol", "").upper().strip()
+        if not s:
+            continue
+        if s in bist_all_set and strategy in tv_supported:
+            bist_targets.append(s)
+        else:
+            other_targets.append(it)
+
     results = []
-    # Yahoo Finance engelini ve Render zaman aşımını önlemek için 5 iş parçacığı ile dengeli tarama
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        futures = [executor.submit(evaluate_symbol, item, interval, strategy, custom_formula) for item in items]
-        for future in as_completed(futures):
-            try:
-                res = future.result()
-                if res:
-                    results.append(res)
-            except Exception:
-                continue
+
+    if bist_targets:
+        tv_res = fast_scan_bist_via_tv(set(bist_targets), interval, strategy)
+        if tv_res is not None:
+            results.extend(tv_res)
+        else:
+            # TradingView erişilemezse diğer havuza aktar
+            other_targets.extend([{"symbol": s} for s in bist_targets])
+
+    if other_targets:
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            futures = [executor.submit(evaluate_symbol, item, interval, strategy, custom_formula) for item in other_targets]
+            for future in as_completed(futures):
+                try:
+                    res = future.result()
+                    if res:
+                        results.append(res)
+                except Exception:
+                    continue
 
     results.sort(key=lambda x: x["change"], reverse=True)
     return jsonify({"results": results})
