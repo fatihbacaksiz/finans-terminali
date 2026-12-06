@@ -13,43 +13,28 @@
     .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #1e222d; border-bottom: 1px solid #2a2e39; min-height: 50px; position: relative; z-index: 40; }
     select, input, button, textarea { padding: 7px 10px; background: #2a2e39; color: #fff; border: 1px solid #363a45; border-radius: 4px; font-size: 13px; }
     
-    /* Canlı Arama Kutusu ve Açılır Liste */
     .search-box-wrap { position: relative; display: inline-block; }
-    input#symbol { width: 135px; text-transform: uppercase; font-weight: 600; }
-    .search-dropdown {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      margin-top: 4px;
-      width: 280px;
-      max-height: 290px;
-      overflow-y: auto;
-      background: #1e222d;
-      border: 1px solid #363a45;
-      border-radius: 6px;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.75);
-      z-index: 70;
-      display: none;
-    }
+    input#symbol { width: 130px; text-transform: uppercase; font-weight: 600; }
+    .search-dropdown { position: absolute; top: 100%; left: 0; margin-top: 4px; width: 280px; max-height: 290px; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.75); z-index: 70; display: none; }
     .search-dropdown.open { display: block; }
     .sd-item { padding: 9px 12px; border-bottom: 1px solid #2a2e39; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .sd-item:hover, .sd-item:active { background: #2962ff; color: #fff; }
     .sd-left { display: flex; flex-direction: column; overflow: hidden; }
     .sd-sym { font-weight: bold; font-size: 13px; }
     .sd-name { font-size: 11px; color: #9598a1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sd-item:hover .sd-name { color: #e0e3eb; }
     .sd-type { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #363a45; color: #ffeb3b; flex-shrink: 0; }
 
     button.primary { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
-    button.primary:active { background: #1e53e5; }
     button.fx-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #00bcd4; }
     button.scan-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #4caf50; }
+    button.alert-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ff9800; }
     button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
     
-    .ind-modal { position: absolute; top: 52px; left: 10px; width: 270px; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
+    /* İndikatör Menüsü */
+    .ind-modal { position: absolute; top: 52px; left: 10px; width: 285px; max-height: 82vh; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
     .ind-modal.open { display: block; }
-    .ind-title { font-size: 12px; font-weight: bold; color: #787b86; text-transform: uppercase; margin: 8px 0 6px; border-bottom: 1px solid #2a2e39; padding-bottom: 4px; }
-    .ind-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; }
+    .ind-title { font-size: 11px; font-weight: bold; color: #787b86; text-transform: uppercase; margin: 10px 0 6px; border-bottom: 1px solid #2a2e39; padding-bottom: 4px; }
+    .ind-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 13px; }
     .ind-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
     .ind-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
     .custom-ma-box { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #2a2e39; }
@@ -58,14 +43,38 @@
     .custom-ma-list { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
     .ma-tag { background: #2a2e39; padding: 3px 7px; border-radius: 3px; font-size: 11px; display: flex; align-items: center; gap: 5px; }
     .ma-tag span { color: #ef5350; cursor: pointer; font-weight: bold; }
-    
-    .screener-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 12px; }
-    .screener-overlay.open { display: flex; }
-    .screener-box { background: #1e222d; border: 1px solid #363a45; border-radius: 8px; width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.7); }
-    .scr-header { padding: 12px 16px; background: #191d27; border-bottom: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px; }
-    .scr-close { background: none; border: none; color: #ef5350; font-size: 18px; cursor: pointer; font-weight: bold; }
+
+    /* Yüzen Çizim Ayar Çubuğu (Sağa Uzatma, Renk, Trend Alarmı) */
+    .draw-floating-bar {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e222d;
+      border: 1px solid #363a45;
+      border-radius: 6px;
+      padding: 5px 8px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      z-index: 30;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.65);
+    }
+    .draw-floating-bar.visible { display: flex; }
+    .dfb-btn { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 4px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .dfb-btn.active { background: #2962ff; color: #fff; border-color: #2962ff; }
+    .dfb-btn.alarm { color: #ff9800; }
+    .dfb-btn.del { color: #ef5350; }
+    .dfb-color { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff; cursor: pointer; }
+
+    /* Modal Genel Yapısı (Tarayıcı & Alarmlar) */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 12px; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: #1e222d; border: 1px solid #363a45; border-radius: 8px; width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.7); }
+    .modal-header { padding: 12px 16px; background: #191d27; border-bottom: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px; }
+    .modal-close { background: none; border: none; color: #ef5350; font-size: 18px; cursor: pointer; font-weight: bold; }
     .scr-controls { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #2a2e39; background: #1e222d; }
-    .scr-controls select { flex: 1; min-width: 140px; }
+    .scr-controls select, .scr-controls input { flex: 1; min-width: 120px; }
     .scr-run-btn { background: #26a69a; border: none; color: #fff; font-weight: bold; padding: 8px 16px; cursor: pointer; border-radius: 4px; }
     
     .custom-formula-panel { padding: 12px 16px; background: #171b26; border-bottom: 1px solid #2a2e39; display: none; flex-direction: column; gap: 8px; }
@@ -78,7 +87,6 @@
     .cf-textarea { width: 100%; height: 58px; font-family: monospace; font-size: 13px; background: #131722; border: 1px solid #363a45; color: #4caf50; resize: vertical; }
     .cf-chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .cf-chip { background: #2a2e39; border: 1px solid #363a45; color: #d1d4dc; padding: 3px 7px; border-radius: 3px; font-size: 11px; font-family: monospace; cursor: pointer; }
-    .cf-chip:hover { background: #363a45; color: #fff; }
     .cf-chip.fn { color: #00bcd4; border-color: #006064; }
     .cf-chip.op { color: #ffeb3b; }
     .cf-hint { font-size: 11px; color: #787b86; }
@@ -93,9 +101,12 @@
     .scr-status { padding: 24px; text-align: center; color: #b2b5be; font-size: 13px; }
     
     .workspace { display: flex; height: calc(100vh - 52px); position: relative; }
-    .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 8px; flex-shrink: 0; z-index: 20; }
-    .tool-btn { width: 36px; height: 36px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    /* TradingView Tarzı Sol Çizim Araç Çubuğu */
+    .sidebar { width: 46px; background: #1e222d; border-right: 1px solid #2a2e39; display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 4px; flex-shrink: 0; z-index: 20; overflow-y: auto; }
+    .tool-btn { width: 36px; height: 34px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .tool-btn:hover { background: #2a2e39; color: #fff; }
     .tool-btn.active { background: #2962ff; color: #fff; }
+    .tool-sep { width: 26px; height: 1px; background: #2a2e39; margin: 3px 0; flex-shrink: 0; }
     
     .charts-column { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
     .chart-wrapper { position: relative; flex: 1; width: 100%; overflow: hidden; }
@@ -103,31 +114,8 @@
     #drawCanvas { pointer-events: none; z-index: 10; }
     #drawCanvas.interactive { pointer-events: auto; touch-action: none; }
 
-    .reset-view-btn {
-      position: absolute;
-      right: 68px;
-      bottom: 34px;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(42, 46, 57, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: rgba(255, 255, 255, 0.85);
-      font-size: 17px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      z-index: 25;
-      backdrop-filter: blur(2px);
-      transition: all 0.15s ease;
-      padding: 0;
-    }
-    .reset-view-btn:hover, .reset-view-btn:active {
-      background: rgba(41, 98, 255, 0.85);
-      color: #fff;
-      transform: scale(1.08);
-    }
+    .reset-view-btn { position: absolute; right: 68px; bottom: 34px; width: 34px; height: 34px; border-radius: 50%; background: rgba(42, 46, 57, 0.55); border: 1px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.85); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 25; backdrop-filter: blur(2px); transition: all 0.15s ease; padding: 0; }
+    .reset-view-btn:hover { background: rgba(41, 98, 255, 0.85); color: #fff; transform: scale(1.08); }
 
     .sub-chart-wrapper { height: 160px; width: 100%; border-top: 1px solid #2a2e39; position: relative; display: none; }
     .sub-chart-wrapper.visible { display: block; }
@@ -150,6 +138,10 @@
     .wl-del { color: #ef5350; background: none; border: none; font-size: 15px; cursor: pointer; padding: 4px 8px; }
     .wl-empty { padding: 20px 12px; text-align: center; font-size: 12px; color: #787b86; }
     
+    /* Canlı Alarm Bildirim Banner'ı */
+    .alarm-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #ff9800; color: #131722; padding: 12px 18px; border-radius: 8px; font-weight: bold; font-size: 14px; z-index: 90; box-shadow: 0 8px 24px rgba(0,0,0,0.8); display: none; align-items: center; gap: 12px; }
+    .alarm-toast.show { display: flex; }
+
     .status-bar { font-size: 11px; color: #787b86; margin-left: auto; }
     @media (max-width: 650px) {
       .workspace { height: calc(100vh - 86px); }
@@ -178,20 +170,30 @@
     <button class="primary" onclick="closeSearchDropdown(); loadChart();">Getir</button>
     <button class="fx-btn" onclick="toggleIndMenu()">fx Göstergeler</button>
     <button class="scan-btn" onclick="toggleScreener()">🔍 Tarayıcı</button>
+    <button class="alert-btn" onclick="toggleAlertsModal()">🔔 Alarmlar (<span id="alertCount">0</span>)</button>
     <button class="list-toggle" onclick="toggleWatchlist()">★ Listelerim</button>
     <span class="status-bar" id="statusText">Hazır</span>
   </div>
 
+  <!-- İndikatörler Penceresi -->
   <div class="ind-modal" id="indModal">
     <div class="ind-title" style="margin-top:0;">Ana Grafik Göstergeleri</div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema20" onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema50" onchange="toggleIndicator('ema50')"> <span class="ind-dot" style="background:#ff9800"></span> EMA 50</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema200" onchange="toggleIndicator('ema200')"> <span class="ind-dot" style="background:#ab47bc"></span> EMA 200</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-sma50" onchange="toggleIndicator('sma50')"> <span class="ind-dot" style="background:#8bc34a"></span> SMA 50</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-sma200" onchange="toggleIndicator('sma200')"> <span class="ind-dot" style="background:#ff5722"></span> SMA 200</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-vwap" onchange="toggleIndicator('vwap')"> <span class="ind-dot" style="background:#e040fb"></span> VWAP (20)</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-supertrend" onchange="toggleIndicator('supertrend')"> <span class="ind-dot" style="background:#26a69a"></span> SuperTrend (10, 3)</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-psar" onchange="toggleIndicator('psar')"> <span class="ind-dot" style="background:#e91e63"></span> Parabolic SAR</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-bb" onchange="toggleIndicator('bb')"> <span class="ind-dot" style="background:#00bcd4"></span> Bollinger Bantları (20,2)</label></div>
+
     <div class="ind-title">Alt Panel Osilatörleri</div>
     <div class="ind-row"><label><input type="checkbox" id="chk-rsi" onchange="toggleSubIndicator('rsi')"> <span class="ind-dot" style="background:#ffb74d"></span> RSI (14)</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-stoch" onchange="toggleSubIndicator('stoch')"> <span class="ind-dot" style="background:#4fc3f7"></span> Stokastik RSI (14,3,3)</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-macd" onchange="toggleSubIndicator('macd')"> <span class="ind-dot" style="background:#26a69a"></span> MACD (12, 26, 9)</label></div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-atr" onchange="toggleSubIndicator('atr')"> <span class="ind-dot" style="background:#ce93d8"></span> ATR (14 - Volatilite)</label></div>
+
     <div class="ind-title">Özel EMA Ekle</div>
     <div class="custom-ma-box">
       <input type="number" id="customMaLen" placeholder="Periyot" min="2" max="500" value="9">
@@ -200,11 +202,12 @@
     <div class="custom-ma-list" id="customMaList"></div>
   </div>
 
-  <div class="screener-overlay" id="screenerOverlay">
-    <div class="screener-box">
-      <div class="scr-header">
+  <!-- Tarayıcı Penceresi -->
+  <div class="modal-overlay" id="screenerOverlay">
+    <div class="modal-box">
+      <div class="modal-header">
         <span>🔍 Teknik Piyasa Tarayıcı</span>
-        <button class="scr-close" onclick="toggleScreener()">✕</button>
+        <button class="modal-close" onclick="toggleScreener()">✕</button>
       </div>
       <div class="scr-controls">
         <select id="scanScope">
@@ -235,27 +238,20 @@
           <button class="cf-chip fn" onclick="insertToken('EMA(9)')">EMA(9)</button>
           <button class="cf-chip fn" onclick="insertToken('SMA(20)')">SMA(20)</button>
           <button class="cf-chip fn" onclick="insertToken('RSI(14)')">RSI(14)</button>
+          <button class="cf-chip fn" onclick="insertToken('SUPERTREND()')">SUPERTREND()</button>
+          <button class="cf-chip fn" onclick="insertToken('VWAP()')">VWAP()</button>
           <button class="cf-chip fn" onclick="insertToken('BB_LOWER(20)')">BB_LOWER(20)</button>
-          <button class="cf-chip fn" onclick="insertToken('BB_UPPER(20)')">BB_UPPER(20)</button>
           <button class="cf-chip fn" onclick="insertToken('CROSS_UP(close, EMA(20))')">CROSS_UP( , )</button>
           <button class="cf-chip fn" onclick="insertToken('CROSS_DOWN(close, EMA(20))')">CROSS_DOWN( , )</button>
           <button class="cf-chip fn" onclick="insertToken('PREV(close, 1)')">PREV( , 1)</button>
           <button class="cf-chip" onclick="insertToken('close')">close</button>
-          <button class="cf-chip" onclick="insertToken('open')">open</button>
-          <button class="cf-chip" onclick="insertToken('high')">high</button>
-          <button class="cf-chip" onclick="insertToken('low')">low</button>
-          <button class="cf-chip" onclick="insertToken('volume')">volume</button>
           <button class="cf-chip" onclick="insertToken('psar')">psar</button>
           <button class="cf-chip" onclick="insertToken('macd')">macd</button>
-          <button class="cf-chip" onclick="insertToken('macd_signal')">macd_signal</button>
           <button class="cf-chip op" onclick="insertToken('&gt;')">&gt;</button>
           <button class="cf-chip op" onclick="insertToken('&lt;')">&lt;</button>
-          <button class="cf-chip op" onclick="insertToken('&gt;=')">&gt;=</button>
-          <button class="cf-chip op" onclick="insertToken('&lt;=')">&lt;=</button>
           <button class="cf-chip op" onclick="insertToken('and')">VE (and)</button>
           <button class="cf-chip op" onclick="insertToken('or')">VEYA (or)</button>
         </div>
-        <div class="cf-hint">İstediğiniz periyodu parantez içine yazabilirsiniz: <code>EMA(50)</code>, <code>RSI(7)</code>, <code>PREV(volume, 1)</code></div>
       </div>
 
       <div class="scr-body" id="scrBody">
@@ -264,12 +260,47 @@
     </div>
   </div>
 
+  <!-- Alarm Yönetim Merkezi Penceresi -->
+  <div class="modal-overlay" id="alertsOverlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>🔔 Fiyat, İndikatör ve Trend Çizgisi Alarmları</span>
+        <button class="modal-close" onclick="toggleAlertsModal()">✕</button>
+      </div>
+      <div class="scr-controls">
+        <input type="text" id="alertSymbol" placeholder="Sembol (örn: THYAO)" style="max-width:120px; text-transform:uppercase;">
+        <select id="alertType" onchange="onAlertTypeChange()">
+          <option value="price_above">Fiyat Yukarı Keserse (&gt;)</option>
+          <option value="price_below">Fiyat Aşağı Keserse (&lt;)</option>
+          <option value="rsi_below">RSI(14) Altına İnerse (&lt;)</option>
+          <option value="rsi_above">RSI(14) Üstüne Çıkarsa (&gt;)</option>
+          <option value="ema20_cross_up">Fiyat EMA(20) Yukarı Keserse</option>
+          <option value="psar_buy">Parabolic SAR AL Verirse</option>
+          <option value="st_buy">SuperTrend AL Verirse</option>
+          <option value="macd_cross_up">MACD Yukarı Kesişim</option>
+        </select>
+        <input type="number" id="alertValue" step="any" placeholder="Hedef Değer">
+        <button class="scr-run-btn" onclick="createManualAlert()">+ Alarm Ekle</button>
+      </div>
+      <div class="scr-body" id="alertsBody"></div>
+    </div>
+  </div>
+
   <div class="workspace">
+    <!-- TradingView Tarzı Genişletilmiş Sol Çizim Araç Çubuğu -->
     <div class="sidebar">
       <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="İmleç (Seç / Düzenle / Kaydır)">↖</button>
+      <div class="tool-sep"></div>
       <button class="tool-btn" id="btn-trend" onclick="setTool('trend')" title="Trend Çizgisi">╱</button>
+      <button class="tool-btn" id="btn-ray" onclick="setTool('ray')" title="Sağa Uzayan Işın (Ray)">⟋</button>
       <button class="tool-btn" id="btn-hline" onclick="setTool('hline')" title="Yatay Çizgi">―</button>
-      <button class="tool-btn" id="btn-fib" onclick="setTool('fib')" title="Fibonacci">☰</button>
+      <button class="tool-btn" id="btn-vline" onclick="setTool('vline')" title="Dikey Çizgi">│</button>
+      <button class="tool-btn" id="btn-channel" onclick="setTool('channel')" title="Paralel Kanal">⫽</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" id="btn-rect" onclick="setTool('rect')" title="Dikdörtgen (Bölge)">▭</button>
+      <button class="tool-btn" id="btn-fib" onclick="setTool('fib')" title="Fibonacci Düzeltmesi">☰</button>
+      <button class="tool-btn" id="btn-note" onclick="setTool('note')" title="Fiyat / Metin Etiketi">🏷</button>
+      <div class="tool-sep"></div>
       <button class="tool-btn" onclick="undoLast()" title="Geri Al">↩</button>
       <button class="tool-btn" onclick="deleteSelectedOrAll()" title="Seçili Çizimi Sil / Tümünü Temizle">🗑</button>
     </div>
@@ -278,6 +309,18 @@
       <div class="chart-wrapper" id="chartWrapper">
         <div id="chart"></div>
         <canvas id="drawCanvas"></canvas>
+
+        <!-- Seçili Çizim İçin Yüzen Ayar Çubuğu -->
+        <div class="draw-floating-bar" id="drawFloatingBar">
+          <button class="dfb-btn" id="btnExtendRight" onclick="toggleExtendRight()" title="Çizgiyi Sağa Sonsuza Uzat">→| Sağa Uzat</button>
+          <span class="dfb-color" style="background:#2962ff" onclick="changeDrawingColor('#2962ff')"></span>
+          <span class="dfb-color" style="background:#26a69a" onclick="changeDrawingColor('#26a69a')"></span>
+          <span class="dfb-color" style="background:#ef5350" onclick="changeDrawingColor('#ef5350')"></span>
+          <span class="dfb-color" style="background:#ffeb3b" onclick="changeDrawingColor('#ffeb3b')"></span>
+          <button class="dfb-btn alarm" onclick="createTrendlineAlert()" title="Bu Çizgiye Kırılım Alarmı Kur">🔔 Alarm</button>
+          <button class="dfb-btn del" onclick="deleteSelectedOrAll()" title="Çizimi Sil">🗑</button>
+        </div>
+
         <button class="reset-view-btn" onclick="resetChartScale()" title="Fiyat ve Zaman Oranını Başlangıca Döndür">↺</button>
       </div>
       <div class="sub-chart-wrapper" id="subChartWrapper">
@@ -300,30 +343,30 @@
     </div>
   </div>
 
+  <!-- Tetiklenen Alarm Uyarı Kutusu -->
+  <div class="alarm-toast" id="alarmToast">
+    <span id="alarmToastText">Alarm Tetiklendi!</span>
+    <button onclick="document.getElementById('alarmToast').classList.remove('show')" style="background:#131722; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Tamam</button>
+  </div>
+
   <script>
     const wrapper = document.getElementById('chartWrapper');
     const subWrapper = document.getElementById('subChartWrapper');
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
 
-    // Kayıtlı İndikatör Tercihlerini Yükle
     const DEFAULT_IND_PREFS = {
-      ema20: true,
-      ema50: true,
-      ema200: false,
-      psar: true,
-      bb: false,
-      rsi: false,
-      macd: false,
+      ema20: true, ema50: true, ema200: false,
+      sma50: false, sma200: false, vwap: false, supertrend: false,
+      psar: true, bb: false,
+      rsi: false, stoch: false, macd: false, atr: false,
       customPeriods: []
     };
 
     function getSavedIndPrefs() {
       try {
-        const raw = localStorage.getItem('ft_ind_prefs_v1');
-        if (raw) {
-          return Object.assign({}, DEFAULT_IND_PREFS, JSON.parse(raw));
-        }
+        const raw = localStorage.getItem('ft_ind_prefs_v2');
+        if (raw) return Object.assign({}, DEFAULT_IND_PREFS, JSON.parse(raw));
       } catch (e) {}
       return Object.assign({}, DEFAULT_IND_PREFS);
     }
@@ -333,7 +376,7 @@
     function saveIndPrefs() {
       try {
         indPrefs.customPeriods = customEMAs.map(m => m.period);
-        localStorage.setItem('ft_ind_prefs_v1', JSON.stringify(indPrefs));
+        localStorage.setItem('ft_ind_prefs_v2', JSON.stringify(indPrefs));
       } catch (e) {}
     }
 
@@ -354,26 +397,28 @@
     const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20', visible: indPrefs.ema20 });
     const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50', visible: indPrefs.ema50 });
     const ema200Series = chart.addLineSeries({ color: '#ab47bc', lineWidth: 2, title: 'EMA 200', visible: indPrefs.ema200 });
+    const sma50Series = chart.addLineSeries({ color: '#8bc34a', lineWidth: 2, title: 'SMA 50', visible: indPrefs.sma50 });
+    const sma200Series = chart.addLineSeries({ color: '#ff5722', lineWidth: 2, title: 'SMA 200', visible: indPrefs.sma200 });
+    const vwapSeries = chart.addLineSeries({ color: '#e040fb', lineWidth: 2, title: 'VWAP', visible: indPrefs.vwap });
+    const supertrendSeries = chart.addLineSeries({ lineWidth: 2, title: 'SuperTrend', visible: indPrefs.supertrend });
     const psarSeries = chart.addLineSeries({ color: '#e91e63', lineWidth: 0, pointMarkersVisible: true, pointMarkersRadius: 2, title: 'PSAR', visible: indPrefs.psar });
     const bbUpperSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Üst', visible: indPrefs.bb });
     const bbLowerSeries = chart.addLineSeries({ color: 'rgba(0, 188, 212, 0.6)', lineWidth: 1, title: 'BB Alt', visible: indPrefs.bb });
 
     const rsiSeries = subChart.addLineSeries({ color: '#ffb74d', lineWidth: 2, title: 'RSI 14', visible: indPrefs.rsi });
+    const stochKSeries = subChart.addLineSeries({ color: '#4fc3f7', lineWidth: 1.5, title: 'Stoch %K', visible: indPrefs.stoch });
+    const stochDSeries = subChart.addLineSeries({ color: '#ff8a65', lineWidth: 1.5, title: 'Stoch %D', visible: indPrefs.stoch });
     const macdHistSeries = subChart.addHistogramSeries({ title: 'MACD Hist', visible: indPrefs.macd });
     const macdLineSeries = subChart.addLineSeries({ color: '#2962ff', lineWidth: 1.5, title: 'MACD', visible: indPrefs.macd });
     const macdSigSeries = subChart.addLineSeries({ color: '#ff9800', lineWidth: 1.5, title: 'Sinyal', visible: indPrefs.macd });
+    const atrSeries = subChart.addLineSeries({ color: '#ce93d8', lineWidth: 2, title: 'ATR 14', visible: indPrefs.atr });
 
-    // Checkbox durumlarını kayıtlı tercihlere göre başlat
     function applySavedIndUI() {
-      document.getElementById('chk-ema20').checked = indPrefs.ema20;
-      document.getElementById('chk-ema50').checked = indPrefs.ema50;
-      document.getElementById('chk-ema200').checked = indPrefs.ema200;
-      document.getElementById('chk-psar').checked = indPrefs.psar;
-      document.getElementById('chk-bb').checked = indPrefs.bb;
-      document.getElementById('chk-rsi').checked = indPrefs.rsi;
-      document.getElementById('chk-macd').checked = indPrefs.macd;
-
-      if (indPrefs.rsi || indPrefs.macd) {
+      ['ema20','ema50','ema200','sma50','sma200','vwap','supertrend','psar','bb','rsi','stoch','macd','atr'].forEach(k => {
+        const el = document.getElementById(`chk-${k}`);
+        if (el) el.checked = !!indPrefs[k];
+      });
+      if (indPrefs.rsi || indPrefs.stoch || indPrefs.macd || indPrefs.atr) {
         subWrapper.classList.add('visible');
       }
     }
@@ -389,12 +434,13 @@
     });
 
     let lastCandles = [];
+    let lastDataPayload = null;
     let customEMAs = [];
     const customColors = ['#4caf50', '#00e676', '#ff5252', '#ffd740', '#40c4ff'];
     let savedFormulas = [];
+    let activeAlerts = [];
     let searchTimer = null;
 
-    // Kayıtlı özel EMA periyotlarını oluştur
     if (Array.isArray(indPrefs.customPeriods)) {
       indPrefs.customPeriods.forEach((len, idx) => {
         const color = customColors[idx % customColors.length];
@@ -406,38 +452,24 @@
     function onSymbolTyping() {
       const q = document.getElementById('symbol').value.trim();
       clearTimeout(searchTimer);
-      if (q.length < 2) {
-        closeSearchDropdown();
-        return;
-      }
+      if (q.length < 2) { closeSearchDropdown(); return; }
       searchTimer = setTimeout(async () => {
         try {
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
           const items = await res.json();
           renderSearchDropdown(items);
-        } catch (e) {
-          closeSearchDropdown();
-        }
+        } catch (e) { closeSearchDropdown(); }
       }, 280);
     }
 
     function renderSearchDropdown(items) {
       const dd = document.getElementById('searchDropdown');
-      if (!Array.isArray(items) || items.length === 0) {
-        closeSearchDropdown();
-        return;
-      }
+      if (!Array.isArray(items) || items.length === 0) { closeSearchDropdown(); return; }
       dd.innerHTML = '';
       items.forEach(item => {
         const row = document.createElement('div');
         row.className = 'sd-item';
-        row.innerHTML = `
-          <div class="sd-left">
-            <span class="sd-sym">${item.symbol}</span>
-            <span class="sd-name">${item.name}</span>
-          </div>
-          <span class="sd-type">${item.type}</span>
-        `;
+        row.innerHTML = `<div class="sd-left"><span class="sd-sym">${item.symbol}</span><span class="sd-name">${item.name}</span></div><span class="sd-type">${item.type}</span>`;
         row.addEventListener('click', (e) => {
           e.stopPropagation();
           document.getElementById('symbol').value = item.symbol;
@@ -449,15 +481,10 @@
       dd.classList.add('open');
     }
 
-    function closeSearchDropdown() {
-      document.getElementById('searchDropdown').classList.remove('open');
-    }
-
+    function closeSearchDropdown() { document.getElementById('searchDropdown').classList.remove('open'); }
     document.addEventListener('click', (e) => {
       const wrap = document.getElementById('searchBoxWrap');
-      if (wrap && !wrap.contains(e.target)) {
-        closeSearchDropdown();
-      }
+      if (wrap && !wrap.contains(e.target)) closeSearchDropdown();
     });
 
     function getShortBadge(sym) {
@@ -470,21 +497,230 @@
     function resetChartScale() {
       chart.priceScale('right').applyOptions({ autoScale: true });
       const total = lastCandles.length;
-      if (total > 150) {
-        chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
-      } else {
-        chart.timeScale().fitContent();
-      }
-      if (subWrapper.classList.contains('visible')) {
-        subChart.priceScale('right').applyOptions({ autoScale: true });
-      }
+      if (total > 150) chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
+      else chart.timeScale().fitContent();
+      if (subWrapper.classList.contains('visible')) subChart.priceScale('right').applyOptions({ autoScale: true });
       renderDrawings();
       document.getElementById('statusText').innerText = 'Görünüm sıfırlandı';
     }
 
     function toggleIndMenu() { document.getElementById('indModal').classList.toggle('open'); }
     function toggleScreener() { document.getElementById('screenerOverlay').classList.toggle('open'); }
+    function toggleAlertsModal() {
+      const modal = document.getElementById('alertsOverlay');
+      modal.classList.toggle('open');
+      if (modal.classList.contains('open')) {
+        document.getElementById('alertSymbol').value = document.getElementById('symbol').value.toUpperCase().trim();
+        renderAlertsTable();
+      }
+    }
 
+    function onAlertTypeChange() {
+      const t = document.getElementById('alertType').value;
+      const valInput = document.getElementById('alertValue');
+      const needsVal = ['price_above', 'price_below', 'rsi_below', 'rsi_above'].includes(t);
+      valInput.style.display = needsVal ? 'inline-block' : 'none';
+      if (t.startsWith('rsi')) valInput.placeholder = 'RSI (örn: 30)';
+      else valInput.placeholder = 'Hedef Fiyat';
+    }
+
+    // --- ALARM YÖNETİMİ VE CANLI KONTROL ---
+    async function loadAlerts() {
+      try {
+        const res = await fetch('/api/alerts');
+        const data = await res.json();
+        activeAlerts = Array.isArray(data) ? data : [];
+      } catch (e) { activeAlerts = []; }
+      updateAlertBadge();
+    }
+
+    async function saveAlerts() {
+      updateAlertBadge();
+      try {
+        await fetch('/api/alerts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alerts: activeAlerts })
+        });
+      } catch (e) {}
+    }
+
+    function updateAlertBadge() {
+      const count = activeAlerts.filter(a => !a.triggered).length;
+      document.getElementById('alertCount').innerText = count;
+    }
+
+    function createManualAlert() {
+      const symbol = document.getElementById('alertSymbol').value.toUpperCase().trim();
+      const type = document.getElementById('alertType').value;
+      const val = parseFloat(document.getElementById('alertValue').value);
+      const interval = document.getElementById('interval').value;
+
+      if (!symbol) { alert("Lütfen bir sembol girin."); return; }
+      if (['price_above', 'price_below', 'rsi_below', 'rsi_above'].includes(type) && isNaN(val)) {
+        alert("Lütfen hedef sayısal değeri girin.");
+        return;
+      }
+
+      const labels = {
+        price_above: `Fiyat > ${val}`,
+        price_below: `Fiyat < ${val}`,
+        rsi_below: `RSI(14) < ${val}`,
+        rsi_above: `RSI(14) > ${val}`,
+        ema20_cross_up: `Fiyat EMA(20) Yukarı Kesti`,
+        psar_buy: `Parabolic SAR AL`,
+        st_buy: `SuperTrend AL`,
+        macd_cross_up: `MACD Yukarı Kesişim`
+      };
+
+      activeAlerts.push({
+        id: Date.now().toString(),
+        symbol,
+        interval,
+        type,
+        value: val || 0,
+        label: labels[type] || type,
+        triggered: false
+      });
+      saveAlerts();
+      renderAlertsTable();
+      document.getElementById('statusText').innerText = `${symbol} için alarm kuruldu ✓`;
+    }
+
+    function createTrendlineAlert() {
+      if (selectedIdx === -1 || !drawings[selectedIdx]) return;
+      const d = drawings[selectedIdx];
+      if (!['trend', 'ray', 'hline'].includes(d.type)) {
+        alert("Alarm yalnızca Trend Çizgisi, Işın veya Yatay Çizgi üzerine kurulabilir.");
+        return;
+      }
+      const dir = confirm("Fiyat bu çizgiyi YUKARI kırdığında alarm çalsın mı?\n\n(Tamam = Yukarı Kırılım / İptal = Aşağı Kırılım)") ? "above" : "below";
+      const interval = document.getElementById('interval').value;
+      activeAlerts.push({
+        id: Date.now().toString(),
+        symbol: currentKey,
+        interval,
+        type: dir === "above" ? "trend_above" : "trend_below",
+        label: dir === "above" ? "Trend Çizgisi Yukarı Kırılım" : "Trend Çizgisi Aşağı Kırılım",
+        drawing: JSON.parse(JSON.stringify(d)),
+        triggered: false
+      });
+      saveAlerts();
+      alert(`${currentKey} için trend çizgisi alarmı kuruldu!`);
+    }
+
+    function deleteAlert(idx) {
+      activeAlerts.splice(idx, 1);
+      saveAlerts();
+      renderAlertsTable();
+    }
+
+    function renderAlertsTable() {
+      const body = document.getElementById('alertsBody');
+      if (activeAlerts.length === 0) {
+        body.innerHTML = '<div class="scr-status">Henüz aktif alarm yok. Yukarıdan fiyat/indikatör alarmı ekleyebilir veya grafikte bir çizgi seçip <strong>🔔 Alarm</strong> butonuna basabilirsiniz.</div>';
+        return;
+      }
+      let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Periyot</th><th>Koşul</th><th>Durum</th><th></th></tr></thead><tbody>`;
+      activeAlerts.forEach((a, idx) => {
+        const stText = a.triggered ? '<span class="pos">Tetiklendi ✓</span>' : '<span style="color:#ff9800;">Bekliyor...</span>';
+        html += `
+          <tr>
+            <td><strong>${a.symbol}</strong></td>
+            <td>${a.interval || '1d'}</td>
+            <td>${a.label}</td>
+            <td>${stText}</td>
+            <td><button class="wl-del" onclick="deleteAlert(${idx})">✕</button></td>
+          </tr>
+        `;
+      });
+      html += '</tbody></table>';
+      body.innerHTML = html;
+    }
+
+    function triggerAlertNotification(msg) {
+      const toast = document.getElementById('alarmToast');
+      document.getElementById('alarmToastText').innerText = "🔔 ALARM: " + msg;
+      toast.classList.add('show');
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        osc.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function evaluateAlertsOnCurrentData(symbol, data) {
+      if (!data || !data.candles || data.candles.length < 2) return;
+      const candles = data.candles;
+      const curr = candles[candles.length - 1];
+      const prev = candles[candles.length - 2];
+      let changed = false;
+
+      activeAlerts.forEach(a => {
+        if (a.triggered || a.symbol !== symbol) return;
+        let hit = false;
+
+        if (a.type === 'price_above' && curr.close > a.value) hit = true;
+        else if (a.type === 'price_below' && curr.close < a.value) hit = true;
+        else if (a.type === 'rsi_below' && data.rsi?.length && data.rsi[data.rsi.length - 1].value < a.value) hit = true;
+        else if (a.type === 'rsi_above' && data.rsi?.length && data.rsi[data.rsi.length - 1].value > a.value) hit = true;
+        else if (a.type === 'ema20_cross_up' && data.ema20?.length >= 2) {
+          const eCurr = data.ema20[data.ema20.length - 1].value;
+          const ePrev = data.ema20[data.ema20.length - 2].value;
+          if (prev.close <= ePrev && curr.close > eCurr) hit = true;
+        } else if (a.type === 'psar_buy' && data.psar?.length >= 2) {
+          const pCurr = data.psar[data.psar.length - 1].value;
+          const pPrev = data.psar[data.psar.length - 2].value;
+          if (prev.close <= pPrev && curr.close > pCurr) hit = true;
+        } else if (a.type === 'st_buy' && data.supertrend?.length >= 2) {
+          const sCurr = data.supertrend[data.supertrend.length - 1];
+          const sPrev = data.supertrend[data.supertrend.length - 2];
+          if (sCurr.color === '#26a69a' && sPrev.color !== '#26a69a') hit = true;
+        } else if (a.type === 'macd_cross_up' && data.macd?.length >= 2 && data.macd_signal?.length >= 2) {
+          const mC = data.macd[data.macd.length - 1].value, mP = data.macd[data.macd.length - 2].value;
+          const sC = data.macd_signal[data.macd_signal.length - 1].value, sP = data.macd_signal[data.macd_signal.length - 2].value;
+          if (mP <= sP && mC > sC) hit = true;
+        } else if ((a.type === 'trend_above' || a.type === 'trend_below') && a.drawing) {
+          const d = a.drawing;
+          let targetPrice = d.p1.price;
+          if (d.type !== 'hline' && d.p2 && d.p1.time && d.p2.time && d.p2.time !== d.p1.time) {
+            const slope = (d.p2.price - d.p1.price) / (d.p2.time - d.p1.time);
+            targetPrice = d.p1.price + slope * (curr.time - d.p1.time);
+          }
+          if (a.type === 'trend_above' && curr.close > targetPrice) hit = true;
+          if (a.type === 'trend_below' && curr.close < targetPrice) hit = true;
+        }
+
+        if (hit) {
+          a.triggered = true;
+          changed = true;
+          triggerAlertNotification(`${a.symbol} - ${a.label} (Fiyat: ${curr.close})`);
+        }
+      });
+
+      if (changed) saveAlerts();
+    }
+
+    // Her 45 saniyede bir aktif grafiği arka planda kontrol et
+    setInterval(async () => {
+      const pending = activeAlerts.filter(a => !a.triggered);
+      if (pending.length === 0) return;
+      const uniquePairs = [...new Set(pending.map(a => `${a.symbol}|${a.interval || '1d'}`))];
+      for (const pair of uniquePairs) {
+        const [sym, intv] = pair.split('|');
+        try {
+          const res = await fetch(`/api/data?symbol=${encodeURIComponent(sym)}&interval=${intv}`);
+          const d = await res.json();
+          if (!d.error) evaluateAlertsOnCurrentData(sym, d);
+        } catch (e) {}
+      }
+    }, 45000);
+
+    // --- TARAYICI VE FORMÜL MOTORU ---
     function renderStrategyMenu() {
       const sel = document.getElementById('scanStrategy');
       const prevVal = sel.value;
@@ -497,6 +733,7 @@
       html += `
         <optgroup label="Hazır Teknik Stratejiler">
           <option value="psar_buy">Parabolic SAR AL (Fiyat &gt; PSAR)</option>
+          <option value="supertrend_buy">SuperTrend AL Sinyali</option>
           <option value="ema_bull">Yükseliş Trendi (Fiyat &gt; EMA20 &gt; EMA50)</option>
           <option value="ema_cross_up">EMA 20 / EMA 50 Yukarı Kesişim</option>
           <option value="rsi_oversold">RSI Aşırı Satım Bölgesi (RSI &lt; 35)</option>
@@ -515,31 +752,23 @@
     function onStrategyChange() {
       const st = document.getElementById('scanStrategy').value;
       const panel = document.getElementById('customFormulaPanel');
-      if (st === 'custom') {
-        panel.classList.add('visible');
-      } else if (st.startsWith('saved_')) {
+      if (st === 'custom') panel.classList.add('visible');
+      else if (st.startsWith('saved_')) {
         panel.classList.add('visible');
         const idx = parseInt(st.replace('saved_', ''));
         if (savedFormulas[idx]) {
           document.getElementById('savedFormulasSelect').value = idx;
           document.getElementById('customFormulaInput').value = savedFormulas[idx].formula;
         }
-      } else {
-        panel.classList.remove('visible');
-      }
+      } else panel.classList.remove('visible');
     }
 
     function insertToken(token) {
       const input = document.getElementById('customFormulaInput');
-      const start = input.selectionStart;
-      const end = input.selectionEnd;
-      const text = input.value;
+      const start = input.selectionStart, end = input.selectionEnd, text = input.value;
       const prefix = (start > 0 && text[start - 1] !== ' ') ? ' ' : '';
-      const suffix = ' ';
-      input.value = text.substring(0, start) + prefix + token + suffix + text.substring(end);
+      input.value = text.substring(0, start) + prefix + token + ' ' + text.substring(end);
       input.focus();
-      const newPos = start + prefix.length + token.length + suffix.length;
-      input.setSelectionRange(newPos, newPos);
     }
 
     async function loadSavedFormulas() {
@@ -547,9 +776,7 @@
         const res = await fetch('/api/formulas');
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) savedFormulas = data;
-      } catch (e) {
-        savedFormulas = [{ name: "PSAR Dönüş + RSI < 55", formula: "CROSS_UP(close, psar) and RSI(14) < 55" }];
-      }
+      } catch (e) { savedFormulas = [{ name: "PSAR Dönüş + RSI < 55", formula: "CROSS_UP(close, psar) and RSI(14) < 55" }]; }
       renderFormulasDropdown();
       renderStrategyMenu();
     }
@@ -559,57 +786,42 @@
       sel.innerHTML = '<option value="">-- Düzenlenecek Formülü Seçin --</option>';
       savedFormulas.forEach((f, idx) => {
         const opt = document.createElement('option');
-        opt.value = idx;
-        opt.innerText = f.name;
+        opt.value = idx; opt.innerText = f.name;
         sel.appendChild(opt);
       });
     }
 
     function loadSelectedFormula() {
       const idx = document.getElementById('savedFormulasSelect').value;
-      if (idx === "") return;
-      document.getElementById('customFormulaInput').value = savedFormulas[idx].formula;
+      if (idx !== "") document.getElementById('customFormulaInput').value = savedFormulas[idx].formula;
     }
 
     async function syncFormulasToCloud() {
-      renderFormulasDropdown();
-      renderStrategyMenu();
-      await fetch('/api/formulas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ formulas: savedFormulas })
-      });
+      renderFormulasDropdown(); renderStrategyMenu();
+      await fetch('/api/formulas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ formulas: savedFormulas }) });
       document.getElementById('statusText').innerText = 'Formüller buluta kaydedildi ✓';
     }
 
     async function saveNewFormula() {
       const formula = document.getElementById('customFormulaInput').value.trim();
-      if (!formula) { alert("Önce formül alanına bir koşul yazın."); return; }
-      const name = prompt("Yeni formüle bir isim verin (Örn: EMA 9/21 Kesişim):");
+      if (!formula) return;
+      const name = prompt("Yeni formüle bir isim verin:");
       if (!name || !name.trim()) return;
-      savedFormulas.push({ name: name.trim(), formula: formula });
+      savedFormulas.push({ name: name.trim(), formula });
       await syncFormulasToCloud();
-      const newIdx = savedFormulas.length - 1;
-      document.getElementById('savedFormulasSelect').value = newIdx;
-      document.getElementById('scanStrategy').value = `saved_${newIdx}`;
     }
 
     async function updateSelectedFormula() {
       const idx = document.getElementById('savedFormulasSelect').value;
-      if (idx === "") { alert("Güncellemek için önce yukarıdan kayıtlı bir formül seçin veya '+ Yeni Kaydet' kullanın."); return; }
-      const formula = document.getElementById('customFormulaInput').value.trim();
-      if (!formula) return;
-      savedFormulas[idx].formula = formula;
+      if (idx === "") return;
+      savedFormulas[idx].formula = document.getElementById('customFormulaInput').value.trim();
       await syncFormulasToCloud();
-      document.getElementById('savedFormulasSelect').value = idx;
-      document.getElementById('scanStrategy').value = `saved_${idx}`;
-      alert(`"${savedFormulas[idx].name}" formülü güncellendi.`);
+      alert("Formül güncellendi.");
     }
 
     async function deleteSelectedFormula() {
       const idx = document.getElementById('savedFormulasSelect').value;
-      if (idx === "") return;
-      if (!confirm(`"${savedFormulas[idx].name}" formülünü silmek istiyor musunuz?`)) return;
+      if (idx === "" || !confirm("Silmek istiyor musunuz?")) return;
       savedFormulas.splice(idx, 1);
       document.getElementById('customFormulaInput').value = "";
       await syncFormulasToCloud();
@@ -620,78 +832,35 @@
       const interval = document.getElementById('scanInterval').value;
       let strategy = document.getElementById('scanStrategy').value;
       let customFormula = document.getElementById('customFormulaInput').value;
-
       if (strategy.startsWith('saved_')) {
         const idx = parseInt(strategy.replace('saved_', ''));
-        if (savedFormulas[idx]) {
-          customFormula = savedFormulas[idx].formula;
-          strategy = 'custom';
-        }
+        if (savedFormulas[idx]) { customFormula = savedFormulas[idx].formula; strategy = 'custom'; }
       }
-
       const scrBody = document.getElementById('scrBody');
       let targetItems = [];
-      if (scope === 'active_list') {
-        targetItems = (allLists[activeListName] || []).map(item => ({ symbol: item.symbol }));
-      } else if (scope === 'all_lists') {
+      if (scope === 'active_list') targetItems = (allLists[activeListName] || []).map(i => ({ symbol: i.symbol }));
+      else if (scope === 'all_lists') {
         const seen = new Set();
-        Object.values(allLists).forEach(arr => {
-          arr.forEach(item => {
-            const sym = item.symbol.toUpperCase();
-            if (!seen.has(sym)) { seen.add(sym); targetItems.push({ symbol: sym }); }
-          });
-        });
+        Object.values(allLists).forEach(arr => arr.forEach(i => { if (!seen.has(i.symbol)) { seen.add(i.symbol); targetItems.push({ symbol: i.symbol }); } }));
       } else if (scope === 'bist30') {
-        const bistList = ["THYAO","ASELS","GARAN","AKBNK","YKBNK","ISCTR","KCHOL","SAHOL","TUPRS","BIMAS","EREGL","SISE","FROTO","TOASO","TCELL","TTKOM","EKGYO","ENKAI","KOZAL","PETKM","SASA","HEKTS","ARCLK","VESTL","MGROS","PGSUS","TAVHL","DOAS","ALARK","ASTOR"];
-        targetItems = bistList.map(s => ({ symbol: s }));
+        targetItems = ["THYAO","ASELS","GARAN","AKBNK","YKBNK","ISCTR","KCHOL","SAHOL","TUPRS","BIMAS","EREGL","SISE","FROTO","TOASO","TCELL","TTKOM","EKGYO","ENKAI","KOZAL","PETKM","SASA","HEKTS","ARCLK","VESTL","MGROS","PGSUS","TAVHL","DOAS","ALARK","ASTOR"].map(s => ({ symbol: s }));
       } else if (scope === 'crypto20') {
-        const cryptoList = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"];
-        targetItems = cryptoList.map(s => ({ symbol: s }));
+        targetItems = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOGEUSDT","DOTUSDT","LINKUSDT","TRXUSDT","ATOMUSDT","NEARUSDT","APTUSDT","SUIUSDT"].map(s => ({ symbol: s }));
       }
-
-      if (targetItems.length === 0) {
-        scrBody.innerHTML = '<div class="scr-status">Seçilen listede taranacak sembol bulunamadı.</div>';
-        return;
-      }
-
-      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor, lütfen bekleyin...</div>`;
-
+      if (!targetItems.length) { scrBody.innerHTML = '<div class="scr-status">Taranacak sembol yok.</div>'; return; }
+      scrBody.innerHTML = `<div class="scr-status">${targetItems.length} varlık taranıyor...</div>`;
       try {
-        const res = await fetch('/api/scan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: targetItems, interval, strategy, custom_formula: customFormula })
-        });
+        const res = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: targetItems, interval, strategy, custom_formula: customFormula }) });
         const data = await res.json();
-        if (data.error) {
-          scrBody.innerHTML = `<div class="scr-status" style="color:#ef5350;">${data.error}</div>`;
-          return;
-        }
+        if (data.error) { scrBody.innerHTML = `<div class="scr-status" style="color:#ef5350;">${data.error}</div>`; return; }
         const results = data.results || [];
-        if (results.length === 0) {
-          scrBody.innerHTML = '<div class="scr-status">Seçilen kritere uyan varlık bulunamadı.</div>';
-          return;
-        }
-
-        let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Fiyat</th><th>Değişim</th><th>RSI</th><th>Sinyal / Detay</th></tr></thead><tbody>`;
+        if (!results.length) { scrBody.innerHTML = '<div class="scr-status">Eşleşen varlık bulunamadı.</div>'; return; }
+        let html = `<table class="scr-table"><thead><tr><th>Sembol</th><th>Fiyat</th><th>Değişim</th><th>RSI</th><th>Detay</th></tr></thead><tbody>`;
         results.forEach(r => {
-          const chgClass = r.change >= 0 ? 'pos' : 'neg';
-          const chgSign = r.change >= 0 ? '+' : '';
-          html += `
-            <tr onclick="openFromScreener('${r.symbol}', '${interval}')">
-              <td><span class="wl-badge">${getShortBadge(r.symbol)}</span><strong>${r.symbol}</strong></td>
-              <td>${r.price}</td>
-              <td class="${chgClass}">${chgSign}${r.change}%</td>
-              <td>${r.rsi}</td>
-              <td style="color:#00bcd4;">${r.note}</td>
-            </tr>
-          `;
+          html += `<tr onclick="openFromScreener('${r.symbol}', '${interval}')"><td><span class="wl-badge">${getShortBadge(r.symbol)}</span><strong>${r.symbol}</strong></td><td>${r.price}</td><td class="${r.change>=0?'pos':'neg'}">${r.change>=0?'+':''}${r.change}%</td><td>${r.rsi}</td><td style="color:#00bcd4;">${r.note}</td></tr>`;
         });
-        html += '</tbody></table>';
-        scrBody.innerHTML = html;
-      } catch (err) {
-        scrBody.innerHTML = '<div class="scr-status">Tarama sırasında bağlantı hatası oluştu.</div>';
-      }
+        scrBody.innerHTML = html + '</tbody></table>';
+      } catch (e) { scrBody.innerHTML = '<div class="scr-status">Bağlantı hatası.</div>'; }
     }
 
     function openFromScreener(symbol, interval) {
@@ -701,15 +870,17 @@
       loadChart();
     }
 
+    // --- İNDİKATÖR AÇMA / KAPAMA ---
     function toggleIndicator(name) {
       const checked = document.getElementById(`chk-${name}`).checked;
       indPrefs[name] = checked;
       saveIndPrefs();
-
-      if (name === 'ema20') ema20Series.applyOptions({ visible: checked });
-      if (name === 'ema50') ema50Series.applyOptions({ visible: checked });
-      if (name === 'ema200') ema200Series.applyOptions({ visible: checked });
-      if (name === 'psar') psarSeries.applyOptions({ visible: checked });
+      const map = {
+        ema20: ema20Series, ema50: ema50Series, ema200: ema200Series,
+        sma50: sma50Series, sma200: sma200Series, vwap: vwapSeries,
+        supertrend: supertrendSeries, psar: psarSeries
+      };
+      if (map[name]) map[name].applyOptions({ visible: checked });
       if (name === 'bb') {
         bbUpperSeries.applyOptions({ visible: checked });
         bbLowerSeries.applyOptions({ visible: checked });
@@ -717,24 +888,25 @@
     }
 
     function toggleSubIndicator(type) {
-      const rsiChecked = document.getElementById('chk-rsi').checked;
-      const macdChecked = document.getElementById('chk-macd').checked;
-      if (type === 'rsi' && rsiChecked && macdChecked) document.getElementById('chk-macd').checked = false;
-      else if (type === 'macd' && macdChecked && rsiChecked) document.getElementById('chk-rsi').checked = false;
-
-      const showRsi = document.getElementById('chk-rsi').checked;
-      const showMacd = document.getElementById('chk-macd').checked;
-
-      indPrefs.rsi = showRsi;
-      indPrefs.macd = showMacd;
+      const subKeys = ['rsi', 'stoch', 'macd', 'atr'];
+      const isNowChecked = document.getElementById(`chk-${type}`).checked;
+      if (isNowChecked) {
+        subKeys.forEach(k => {
+          if (k !== type) document.getElementById(`chk-${k}`).checked = false;
+        });
+      }
+      subKeys.forEach(k => { indPrefs[k] = document.getElementById(`chk-${k}`).checked; });
       saveIndPrefs();
 
-      rsiSeries.applyOptions({ visible: showRsi });
-      macdHistSeries.applyOptions({ visible: showMacd });
-      macdLineSeries.applyOptions({ visible: showMacd });
-      macdSigSeries.applyOptions({ visible: showMacd });
+      rsiSeries.applyOptions({ visible: indPrefs.rsi });
+      stochKSeries.applyOptions({ visible: indPrefs.stoch });
+      stochDSeries.applyOptions({ visible: indPrefs.stoch });
+      macdHistSeries.applyOptions({ visible: indPrefs.macd });
+      macdLineSeries.applyOptions({ visible: indPrefs.macd });
+      macdSigSeries.applyOptions({ visible: indPrefs.macd });
+      atrSeries.applyOptions({ visible: indPrefs.atr });
 
-      if (showRsi || showMacd) subWrapper.classList.add('visible');
+      if (indPrefs.rsi || indPrefs.stoch || indPrefs.macd || indPrefs.atr) subWrapper.classList.add('visible');
       else subWrapper.classList.remove('visible');
       resizeCharts();
     }
@@ -743,18 +915,14 @@
       if (!candles.length) return [];
       const k = 2 / (period + 1);
       let ema = candles[0].close;
-      return candles.map(c => {
-        ema = c.close * k + ema * (1 - k);
-        return { time: c.time, value: Number(ema.toFixed(4)) };
-      });
+      return candles.map(c => { ema = c.close * k + ema * (1 - k); return { time: c.time, value: Number(ema.toFixed(4)) }; });
     }
 
     function addCustomEMA() {
       const len = parseInt(document.getElementById('customMaLen').value);
-      if (!len || len < 2 || len > 500) return;
-      if (customEMAs.some(m => m.period === len)) return;
+      if (!len || len < 2 || len > 500 || customEMAs.some(m => m.period === len)) return;
       const color = customColors[customEMAs.length % customColors.length];
-      const series = chart.addLineSeries({ color: color, lineWidth: 2, title: `EMA ${len}` });
+      const series = chart.addLineSeries({ color, lineWidth: 2, title: `EMA ${len}` });
       series.setData(computeEMAArray(lastCandles, len));
       customEMAs.push({ period: len, series, color });
       saveIndPrefs();
@@ -763,12 +931,7 @@
 
     function removeCustomEMA(period) {
       const idx = customEMAs.findIndex(m => m.period === period);
-      if (idx > -1) {
-        chart.removeSeries(customEMAs[idx].series);
-        customEMAs.splice(idx, 1);
-        saveIndPrefs();
-        renderCustomMAList();
-      }
+      if (idx > -1) { chart.removeSeries(customEMAs[idx].series); customEMAs.splice(idx, 1); saveIndPrefs(); renderCustomMAList(); }
     }
 
     function renderCustomMAList() {
@@ -785,13 +948,12 @@
     function resizeCharts() {
       setTimeout(() => {
         chart.resize(wrapper.clientWidth, wrapper.clientHeight);
-        if (subWrapper.classList.contains('visible')) {
-          subChart.resize(subWrapper.clientWidth, subWrapper.clientHeight);
-        }
+        if (subWrapper.classList.contains('visible')) subChart.resize(subWrapper.clientWidth, subWrapper.clientHeight);
         renderDrawings();
       }, 30);
     }
 
+    // --- TRADINGVIEW TARZI GELİŞMİŞ ÇİZİM MOTORU (SAĞA UZATMA, KANAL, DİKDÖRTGEN, NOT) ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
@@ -805,44 +967,25 @@
     let allLists = { "Genel Liste": [] };
     let activeListName = "Genel Liste";
 
-    function toggleWatchlist() {
-      document.getElementById('watchlistPanel').classList.toggle('hidden');
-      resizeCharts();
-    }
+    function toggleWatchlist() { document.getElementById('watchlistPanel').classList.toggle('hidden'); resizeCharts(); }
 
     async function loadWatchlists() {
       try {
         const res = await fetch('/api/watchlist');
         const data = await res.json();
         if (data && typeof data === 'object' && Object.keys(data).length > 0) allLists = data;
-      } catch (e) {
-        allLists = {
-          "Genel Liste": [
-            { symbol: 'BTCUSDT' },
-            { symbol: 'THYAO' },
-            { symbol: 'XAUTRYG' },
-            { symbol: 'XAGTRYG' }
-          ]
-        };
-      }
+      } catch (e) { allLists = { "Genel Liste": [{ symbol: 'BTCUSDT' }, { symbol: 'THYAO' }, { symbol: 'XAUTRYG' }] }; }
       const names = Object.keys(allLists);
       if (!allLists[activeListName]) activeListName = names[0];
-      renderListSelector();
-      renderWatchlistItems();
+      renderListSelector(); renderWatchlistItems();
     }
 
     async function saveWatchlists() {
       document.getElementById('statusText').innerText = 'Listeler kaydediliyor...';
       try {
-        await fetch('/api/watchlist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lists: allLists })
-        });
+        await fetch('/api/watchlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lists: allLists }) });
         document.getElementById('statusText').innerText = 'Listeler güncellendi ✓';
-      } catch (e) {
-        document.getElementById('statusText').innerText = 'Liste kayıt hatası';
-      }
+      } catch (e) {}
     }
 
     function renderListSelector() {
@@ -850,75 +993,43 @@
       sel.innerHTML = '';
       Object.keys(allLists).forEach(name => {
         const opt = document.createElement('option');
-        opt.value = name;
-        opt.innerText = `${name} (${allLists[name].length})`;
+        opt.value = name; opt.innerText = `${name} (${allLists[name].length})`;
         if (name === activeListName) opt.selected = true;
         sel.appendChild(opt);
       });
     }
 
-    function changeActiveList() {
-      activeListName = document.getElementById('listSelector').value;
-      renderWatchlistItems();
-    }
-
+    function changeActiveList() { activeListName = document.getElementById('listSelector').value; renderWatchlistItems(); }
     function createNewList() {
       const name = prompt("Yeni takip listesinin adını yazın:");
       if (!name || !name.trim()) return;
-      const cleanName = name.trim();
-      if (!allLists[cleanName]) {
-        allLists[cleanName] = [];
-        activeListName = cleanName;
-        saveWatchlists();
-      } else {
-        activeListName = cleanName;
-      }
-      renderListSelector();
-      renderWatchlistItems();
+      if (!allLists[name.trim()]) { allLists[name.trim()] = []; activeListName = name.trim(); saveWatchlists(); }
+      else activeListName = name.trim();
+      renderListSelector(); renderWatchlistItems();
     }
-
     function deleteCurrentList() {
-      if (Object.keys(allLists).length <= 1) { alert("En az 1 takip listesi kalmalıdır."); return; }
-      if (!confirm(`"${activeListName}" listesini silmek istiyor musunuz?`)) return;
-      delete allLists[activeListName];
-      activeListName = Object.keys(allLists)[0];
-      renderListSelector();
-      renderWatchlistItems();
-      saveWatchlists();
+      if (Object.keys(allLists).length <= 1 || !confirm(`"${activeListName}" silinsin mi?`)) return;
+      delete allLists[activeListName]; activeListName = Object.keys(allLists)[0];
+      renderListSelector(); renderWatchlistItems(); saveWatchlists();
     }
 
     function renderWatchlistItems() {
       const container = document.getElementById('wlItems');
       container.innerHTML = '';
       const items = allLists[activeListName] || [];
-      if (items.length === 0) {
-        container.innerHTML = '<div class="wl-empty">Bu listede sembol yok.</div>';
-        return;
-      }
+      if (!items.length) { container.innerHTML = '<div class="wl-empty">Bu listede sembol yok.</div>'; return; }
       items.forEach((item, idx) => {
         const sym = item.symbol.toUpperCase().trim();
         const div = document.createElement('div');
-        const isCurrent = sym === currentKey;
-        div.className = 'wl-item' + (isCurrent ? ' active' : '');
-
+        div.className = 'wl-item' + (sym === currentKey ? ' active' : '');
         const labelArea = document.createElement('div');
         labelArea.style.flex = '1';
         labelArea.innerHTML = `<span class="wl-badge">${getShortBadge(sym)}</span><strong>${sym}</strong>`;
-        labelArea.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectFromWatchlist(sym);
-        });
-
+        labelArea.addEventListener('click', (e) => { e.stopPropagation(); selectFromWatchlist(sym); });
         const delBtn = document.createElement('button');
-        delBtn.className = 'wl-del';
-        delBtn.innerText = '✕';
-        delBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          removeFromWatchlist(idx);
-        });
-
-        div.appendChild(labelArea);
-        div.appendChild(delBtn);
+        delBtn.className = 'wl-del'; delBtn.innerText = '✕';
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); removeFromWatchlist(idx); });
+        div.appendChild(labelArea); div.appendChild(delBtn);
         container.appendChild(div);
       });
     }
@@ -928,27 +1039,14 @@
       if (!symbol) return;
       const items = allLists[activeListName] || [];
       if (!items.some(w => w.symbol.toUpperCase() === symbol)) {
-        items.push({ symbol });
-        allLists[activeListName] = items;
-        renderListSelector();
-        renderWatchlistItems();
-        saveWatchlists();
+        items.push({ symbol }); allLists[activeListName] = items;
+        renderListSelector(); renderWatchlistItems(); saveWatchlists();
       }
     }
-
-    function removeFromWatchlist(index) {
-      allLists[activeListName].splice(index, 1);
-      renderListSelector();
-      renderWatchlistItems();
-      saveWatchlists();
-    }
-
+    function removeFromWatchlist(index) { allLists[activeListName].splice(index, 1); renderListSelector(); renderWatchlistItems(); saveWatchlists(); }
     function selectFromWatchlist(symbol) {
       document.getElementById('symbol').value = symbol;
-      if (window.innerWidth <= 650) {
-        document.getElementById('watchlistPanel').classList.add('hidden');
-        resizeCharts();
-      }
+      if (window.innerWidth <= 650) { document.getElementById('watchlistPanel').classList.add('hidden'); resizeCharts(); }
       loadChart();
     }
 
@@ -961,13 +1059,19 @@
       const btn = document.getElementById(`btn-${tool}`);
       if (btn) btn.classList.add('active');
       updateCanvasInteraction();
+      updateFloatingBar();
       const hints = {
-        cursor: 'Çizimi seçmek/uçtan tutmak için üzerine dokunun',
-        trend: 'Başlangıç ve bitiş noktasına dokunun',
-        hline: 'Yatay çizgi için bir seviyeye dokunun',
-        fib: 'Dip ve tepe noktasına sırayla dokunun'
+        cursor: 'Çizimi seçmek/düzenlemek için üzerine dokunun',
+        trend: 'Trend çizgisi için 1. noktaya dokunun',
+        ray: 'Sağa uzayan ışın için başlangıç noktasına dokunun',
+        hline: 'Yatay çizgi için seviyeye dokunun',
+        vline: 'Dikey çizgi için tarihe dokunun',
+        channel: 'Paralel kanal için 1. köşeye dokunun',
+        rect: 'Dikdörtgen bölge için 1. köşeye dokunun',
+        fib: 'Fibonacci için dip/tepe noktasına dokunun',
+        note: 'Etiket koymak istediğiniz yere dokunun'
       };
-      document.getElementById('statusText').innerText = hints[tool];
+      document.getElementById('statusText').innerText = hints[tool] || '';
       renderDrawings();
     }
 
@@ -976,13 +1080,44 @@
       canvas.classList.toggle('interactive', active);
     }
 
+    function updateFloatingBar() {
+      const bar = document.getElementById('drawFloatingBar');
+      const extBtn = document.getElementById('btnExtendRight');
+      if (selectedIdx !== -1 && drawings[selectedIdx]) {
+        const d = drawings[selectedIdx];
+        bar.classList.add('visible');
+        const supportsExtend = ['trend', 'ray'].includes(d.type);
+        extBtn.style.display = supportsExtend ? 'inline-block' : 'none';
+        extBtn.classList.toggle('active', !!(d.extendRight || d.type === 'ray'));
+      } else {
+        bar.classList.remove('visible');
+      }
+    }
+
+    function toggleExtendRight() {
+      if (selectedIdx === -1 || !drawings[selectedIdx]) return;
+      const d = drawings[selectedIdx];
+      if (d.type === 'ray') {
+        d.type = 'trend';
+        d.extendRight = false;
+      } else {
+        d.extendRight = !d.extendRight;
+      }
+      updateFloatingBar();
+      saveDrawings();
+      renderDrawings();
+    }
+
+    function changeDrawingColor(hex) {
+      if (selectedIdx === -1 || !drawings[selectedIdx]) return;
+      drawings[selectedIdx].color = hex;
+      saveDrawings();
+      renderDrawings();
+    }
+
     function getClientXY(e) {
-      if (e.touches && e.touches.length > 0) {
-        return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
-      }
-      if (e.changedTouches && e.changedTouches.length > 0) {
-        return { clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY };
-      }
+      if (e.touches && e.touches.length > 0) return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+      if (e.changedTouches && e.changedTouches.length > 0) return { clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY };
       return { clientX: e.clientX, clientY: e.clientY };
     }
 
@@ -995,12 +1130,8 @@
 
     function toPixel(pt) {
       let x = null;
-      if (pt.time !== null && pt.time !== undefined) {
-        x = chart.timeScale().timeToCoordinate(pt.time);
-      }
-      if (x === null && pt.logical !== null && pt.logical !== undefined) {
-        x = chart.timeScale().logicalToCoordinate(pt.logical);
-      }
+      if (pt.time !== null && pt.time !== undefined) x = chart.timeScale().timeToCoordinate(pt.time);
+      if (x === null && pt.logical !== null && pt.logical !== undefined) x = chart.timeScale().logicalToCoordinate(pt.logical);
       if (x === null) x = pt.x;
       const y = candleSeries.priceToCoordinate(pt.price);
       return { x, y };
@@ -1014,6 +1145,14 @@
       return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
     }
 
+    function getExtendedEndPixel(c1, c2) {
+      if (c2.x === c1.x) return { x: c2.x, y: c2.y };
+      const slope = (c2.y - c1.y) / (c2.x - c1.x);
+      const targetX = canvas.width;
+      const targetY = c1.y + slope * (targetX - c1.x);
+      return { x: targetX, y: targetY };
+    }
+
     function hitTest(x, y) {
       const handleRadius = 16;
       const lineTolerance = 12;
@@ -1021,23 +1160,31 @@
       for (let i = drawings.length - 1; i >= 0; i--) {
         const d = drawings[i];
         const c1 = toPixel(d.p1);
-        if (c1.y === null) continue;
+        if (c1.y === null && d.type !== 'vline') continue;
 
         if (d.type === 'hline') {
           if (Math.abs(y - c1.y) <= lineTolerance) return { idx: i, mode: 'move' };
+        } else if (d.type === 'vline') {
+          if (c1.x !== null && Math.abs(x - c1.x) <= lineTolerance) return { idx: i, mode: 'move' };
+        } else if (d.type === 'note') {
+          if (c1.x !== null && Math.hypot(x - c1.x, y - c1.y) <= 24) return { idx: i, mode: 'move' };
         } else if (d.p2) {
           const c2 = toPixel(d.p2);
           if (c1.x === null || c2.x === null || c2.y === null) continue;
           if (Math.hypot(x - c1.x, y - c1.y) <= handleRadius) return { idx: i, mode: 'p1' };
           if (Math.hypot(x - c2.x, y - c2.y) <= handleRadius) return { idx: i, mode: 'p2' };
 
-          if (d.type === 'trend') {
-            if (distToSegment(x, y, c1.x, c1.y, c2.x, c2.y) <= lineTolerance) return { idx: i, mode: 'move' };
-          } else if (d.type === 'fib') {
-            const minX = Math.min(c1.x, c2.x);
-            const maxX = Math.max(c1.x, c2.x);
-            const minY = Math.min(c1.y, c2.y) - 8;
-            const maxY = Math.max(c1.y, c2.y) + 8;
+          if (d.type === 'trend' || d.type === 'ray') {
+            const endPt = (d.extendRight || d.type === 'ray') ? getExtendedEndPixel(c1, c2) : c2;
+            if (distToSegment(x, y, c1.x, c1.y, endPt.x, endPt.y) <= lineTolerance) return { idx: i, mode: 'move' };
+          } else if (d.type === 'channel') {
+            const offset = d.channelOffset || -40;
+            if (distToSegment(x, y, c1.x, c1.y, c2.x, c2.y) <= lineTolerance || distToSegment(x, y, c1.x, c1.y + offset, c2.x, c2.y + offset) <= lineTolerance) {
+              return { idx: i, mode: 'move' };
+            }
+          } else if (d.type === 'rect' || d.type === 'fib') {
+            const minX = Math.min(c1.x, c2.x) - 6, maxX = Math.max(c1.x, c2.x) + 6;
+            const minY = Math.min(c1.y, c2.y) - 6, maxY = Math.max(c1.y, c2.y) + 6;
             if (x >= minX && x <= maxX && y >= minY && y <= maxY) return { idx: i, mode: 'move' };
           }
         }
@@ -1053,7 +1200,7 @@
     window.addEventListener('touchend', onPointerUp);
 
     function onPointerDown(e) {
-      if (e.target && e.target.classList.contains('reset-view-btn')) return;
+      if (e.target && (e.target.classList.contains('reset-view-btn') || e.target.closest('.draw-floating-bar'))) return;
 
       const rect = canvas.getBoundingClientRect();
       const { clientX, clientY } = getClientXY(e);
@@ -1066,15 +1213,30 @@
         const pt = pixelToChart(x, y);
         if (pt.price === null) return;
 
-        if (currentTool === 'hline') {
-          drawings.push({ type: 'hline', p1: pt });
+        if (currentTool === 'hline' || currentTool === 'vline') {
+          drawings.push({ type: currentTool, p1: pt });
           selectedIdx = drawings.length - 1;
           saveDrawings();
+          setTool('cursor');
+        } else if (currentTool === 'note') {
+          const text = prompt("Etiket metnini girin (boş bırakırsanız fiyat yazılır):", pt.price.toFixed(2));
+          if (text !== null) {
+            drawings.push({ type: 'note', p1: pt, text: text.trim() || pt.price.toFixed(2) });
+            selectedIdx = drawings.length - 1;
+            saveDrawings();
+          }
           setTool('cursor');
         } else {
           activePoints.push(pt);
           if (activePoints.length === 2) {
-            drawings.push({ type: currentTool, p1: activePoints[0], p2: activePoints[1] });
+            const newObj = {
+              type: currentTool,
+              p1: activePoints[0],
+              p2: activePoints[1],
+              extendRight: (currentTool === 'ray'),
+              channelOffset: -45
+            };
+            drawings.push(newObj);
             activePoints = [];
             selectedIdx = drawings.length - 1;
             saveDrawings();
@@ -1102,12 +1264,13 @@
         };
         didDragMove = false;
         updateCanvasInteraction();
-        document.getElementById('statusText').innerText = 'Çizim seçildi: Uçlarından veya ortasından sürükleyebilirsiniz';
+        updateFloatingBar();
         renderDrawings();
       } else if (selectedIdx !== -1) {
         selectedIdx = -1;
         dragTarget = null;
         updateCanvasInteraction();
+        updateFloatingBar();
         document.getElementById('statusText').innerText = 'Grafiği kaydırabilirsiniz';
         renderDrawings();
       }
@@ -1158,9 +1321,7 @@
 
     function onPointerUp() {
       if (dragTarget) {
-        if (didDragMove) {
-          saveDrawings();
-        }
+        if (didDragMove) saveDrawings();
         dragTarget = null;
         didDragMove = false;
         updateCanvasInteraction();
@@ -1186,77 +1347,103 @@
 
       const all = [...drawings];
       if (activePoints.length === 1 && mousePos) {
-        all.push({ type: currentTool, p1: activePoints[0], p2: mousePos, preview: true });
+        all.push({
+          type: currentTool,
+          p1: activePoints[0],
+          p2: mousePos,
+          extendRight: (currentTool === 'ray'),
+          channelOffset: -45,
+          preview: true
+        });
       }
 
       all.forEach((d, idx) => {
         const isSelected = (!d.preview && idx === selectedIdx);
         const c1 = toPixel(d.p1);
-        if (c1.y === null) return;
+        const baseColor = d.color || (d.type === 'hline' ? '#ffeb3b' : '#2962ff');
 
         if (d.type === 'hline') {
-          ctx.strokeStyle = isSelected ? '#ffffff' : '#ffeb3b';
+          if (c1.y === null) return;
+          ctx.strokeStyle = isSelected ? '#ffffff' : baseColor;
           ctx.lineWidth = isSelected ? 2.5 : 1.5;
-          ctx.beginPath();
-          ctx.moveTo(0, c1.y);
-          ctx.lineTo(canvas.width, c1.y);
-          ctx.stroke();
-          ctx.fillStyle = '#ffeb3b';
-          ctx.font = 'bold 11px sans-serif';
+          ctx.beginPath(); ctx.moveTo(0, c1.y); ctx.lineTo(canvas.width, c1.y); ctx.stroke();
+          ctx.fillStyle = baseColor; ctx.font = 'bold 11px sans-serif';
           ctx.fillText(d.p1.price.toFixed(2), 10, c1.y - 4);
-          if (isSelected) {
-            drawHandle(canvas.width / 2, c1.y);
-          }
-        } else if (d.type === 'trend' && d.p2) {
+          if (isSelected) drawHandle(canvas.width / 2, c1.y);
+        } else if (d.type === 'vline') {
+          if (c1.x === null) return;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = isSelected ? '#ffffff' : '#9598a1';
+          ctx.lineWidth = isSelected ? 2 : 1.2;
+          ctx.beginPath(); ctx.moveTo(c1.x, 0); ctx.lineTo(c1.x, canvas.height); ctx.stroke();
+          ctx.restore();
+          if (isSelected) drawHandle(c1.x, canvas.height / 2);
+        } else if (d.type === 'note') {
+          if (c1.x === null || c1.y === null) return;
+          const label = d.text || d.p1.price.toFixed(2);
+          ctx.font = 'bold 12px sans-serif';
+          const tw = ctx.measureText(label).width + 14;
+          ctx.fillStyle = isSelected ? '#00e5ff' : '#2962ff';
+          ctx.fillRect(c1.x, c1.y - 22, tw, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(label, c1.x + 7, c1.y - 8);
+          if (isSelected) drawHandle(c1.x, c1.y);
+        } else if ((d.type === 'trend' || d.type === 'ray') && d.p2) {
           const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
-          if (c1.x === null || c2.x === null || c2.y === null) return;
-          ctx.strokeStyle = isSelected ? '#00e5ff' : '#2962ff';
+          if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
+          const endPt = (d.extendRight || d.type === 'ray') ? getExtendedEndPixel(c1, c2) : c2;
+          ctx.strokeStyle = isSelected ? '#00e5ff' : baseColor;
           ctx.lineWidth = isSelected ? 3 : 2;
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(endPt.x, endPt.y); ctx.stroke();
+          if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
+        } else if (d.type === 'channel' && d.p2) {
+          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
+          const offset = d.channelOffset || -45;
+          ctx.strokeStyle = isSelected ? '#00e5ff' : baseColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y + offset); ctx.lineTo(c2.x, c2.y + offset); ctx.stroke();
+          ctx.fillStyle = 'rgba(41, 98, 255, 0.14)';
           ctx.beginPath();
-          ctx.moveTo(c1.x, c1.y);
-          ctx.lineTo(c2.x, c2.y);
-          ctx.stroke();
-          if (isSelected) {
-            drawHandle(c1.x, c1.y);
-            drawHandle(c2.x, c2.y);
-          }
+          ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y);
+          ctx.lineTo(c2.x, c2.y + offset); ctx.lineTo(c1.x, c1.y + offset);
+          ctx.closePath(); ctx.fill();
+          if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
+        } else if (d.type === 'rect' && d.p2) {
+          const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
+          if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
+          const rx = Math.min(c1.x, c2.x), ry = Math.min(c1.y, c2.y);
+          const rw = Math.abs(c2.x - c1.x), rh = Math.abs(c2.y - c1.y);
+          ctx.fillStyle = 'rgba(38, 166, 154, 0.18)';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeStyle = isSelected ? '#00e5ff' : '#26a69a';
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.strokeRect(rx, ry, rw, rh);
+          if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         } else if (d.type === 'fib' && d.p2) {
           const c2 = d.preview ? { x: d.p2.x, y: d.p2.y } : toPixel(d.p2);
-          if (c1.x === null || c2.x === null || c2.y === null) return;
+          if (c1.x === null || c1.y === null || c2.x === null || c2.y === null) return;
           const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
           const colors = ['#787b86', '#f44336', '#ff9800', '#4caf50', '#00bcd4', '#2196f3', '#787b86'];
-          const startX = Math.min(c1.x, c2.x);
-          const endX = Math.max(c1.x, c2.x);
+          const startX = Math.min(c1.x, c2.x), endX = Math.max(c1.x, c2.x);
           const priceDiff = d.p2.price - d.p1.price;
 
-          ctx.save();
-          ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255,255,255,0.25)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(c1.x, c1.y);
-          ctx.lineTo(c2.x, c2.y);
-          ctx.stroke();
+          ctx.save(); ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.stroke();
           ctx.restore();
 
           levels.forEach((lvl, lIdx) => {
             const y = c1.y + (c2.y - c1.y) * lvl;
             const lvlPrice = d.p1.price + priceDiff * lvl;
-            ctx.strokeStyle = colors[lIdx];
-            ctx.lineWidth = isSelected ? 1.5 : 1;
-            ctx.beginPath();
-            ctx.moveTo(startX, y);
-            ctx.lineTo(endX, y);
-            ctx.stroke();
-            ctx.fillStyle = colors[lIdx];
-            ctx.font = '11px sans-serif';
+            ctx.strokeStyle = colors[lIdx]; ctx.lineWidth = isSelected ? 1.5 : 1;
+            ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(endX, y); ctx.stroke();
+            ctx.fillStyle = colors[lIdx]; ctx.font = '11px sans-serif';
             ctx.fillText(`${lvl} (${lvlPrice.toFixed(2)})`, startX + 4, y - 3);
           });
-
-          if (isSelected) {
-            drawHandle(c1.x, c1.y);
-            drawHandle(c2.x, c2.y);
-          }
+          if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         }
       });
     }
@@ -1264,42 +1451,30 @@
     async function saveDrawings() {
       document.getElementById('statusText').innerText = 'Buluta kaydediliyor...';
       try {
-        await fetch('/api/drawings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: currentKey, drawings: drawings })
-        });
+        await fetch('/api/drawings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: currentKey, drawings }) });
         document.getElementById('statusText').innerText = 'Buluta kaydedildi ✓';
-      } catch (err) {
-        document.getElementById('statusText').innerText = 'Kayıt hatası';
-      }
+      } catch (err) { document.getElementById('statusText').innerText = 'Kayıt hatası'; }
     }
 
     async function loadSavedDrawings() {
       selectedIdx = -1;
+      updateFloatingBar();
       try {
         const res = await fetch(`/api/drawings?key=${encodeURIComponent(currentKey)}`);
         const data = await res.json();
         drawings = Array.isArray(data) ? data : [];
-      } catch (err) {
-        drawings = [];
-      }
+      } catch (err) { drawings = []; }
       updateCanvasInteraction();
       renderDrawings();
     }
 
-    function undoLast() {
-      drawings.pop();
-      selectedIdx = -1;
-      updateCanvasInteraction();
-      saveDrawings();
-      renderDrawings();
-    }
+    function undoLast() { drawings.pop(); selectedIdx = -1; updateFloatingBar(); updateCanvasInteraction(); saveDrawings(); renderDrawings(); }
 
     function deleteSelectedOrAll() {
       if (selectedIdx !== -1 && drawings[selectedIdx]) {
         drawings.splice(selectedIdx, 1);
         selectedIdx = -1;
+        updateFloatingBar();
         updateCanvasInteraction();
         saveDrawings();
         renderDrawings();
@@ -1308,6 +1483,7 @@
         if (!confirm("Bu grafikteki tüm çizimleri silmek istiyor musunuz?")) return;
         drawings = [];
         selectedIdx = -1;
+        updateFloatingBar();
         updateCanvasInteraction();
         saveDrawings();
         renderDrawings();
@@ -1332,47 +1508,50 @@
 
       const res = await fetch(`/api/data?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
       const data = await res.json();
-      if (data.error) {
-        document.getElementById('statusText').innerText = 'Hata: ' + data.error;
-        return;
-      }
+      if (data.error) { document.getElementById('statusText').innerText = 'Hata: ' + data.error; return; }
 
       lastCandles = data.candles;
+      lastDataPayload = data;
       candleSeries.setData(data.candles);
       ema20Series.setData(data.ema20);
       ema50Series.setData(data.ema50);
       ema200Series.setData(data.ema200);
+      sma50Series.setData(data.sma50);
+      sma200Series.setData(data.sma200);
+      vwapSeries.setData(data.vwap);
+      supertrendSeries.setData(data.supertrend);
       psarSeries.setData(data.psar);
       bbUpperSeries.setData(data.bb_upper);
       bbLowerSeries.setData(data.bb_lower);
 
       rsiSeries.setData(data.rsi);
+      stochKSeries.setData(data.stoch_k);
+      stochDSeries.setData(data.stoch_d);
       macdHistSeries.setData(data.macd_hist);
       macdLineSeries.setData(data.macd);
       macdSigSeries.setData(data.macd_signal);
+      atrSeries.setData(data.atr);
 
       customEMAs.forEach(m => m.series.setData(computeEMAArray(lastCandles, m.period)));
 
       chart.priceScale('right').applyOptions({ autoScale: true });
       const total = data.candles.length;
-      if (total > 150) {
-        chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
-      } else {
-        chart.timeScale().fitContent();
-      }
+      if (total > 150) chart.timeScale().setVisibleLogicalRange({ from: total - 150, to: total + 5 });
+      else chart.timeScale().fitContent();
 
       await loadSavedDrawings();
+      evaluateAlertsOnCurrentData(symbol, data);
       document.getElementById('statusText').innerText = `${symbol} (${total} bar)`;
     }
 
-    if (window.innerWidth <= 650) {
-      document.getElementById('watchlistPanel').classList.add('hidden');
-    }
+    if (window.innerWidth <= 650) document.getElementById('watchlistPanel').classList.add('hidden');
     applySavedIndUI();
+    onAlertTypeChange();
     renderCustomMAList();
     resizeCharts();
     loadWatchlists();
     loadSavedFormulas();
+    loadAlerts();
     loadChart();
   </script>
 </body>
