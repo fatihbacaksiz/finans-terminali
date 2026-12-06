@@ -1,5 +1,4 @@
 import os
-import re
 import time
 import ast
 import operator
@@ -21,58 +20,62 @@ GRAM_COMMODITIES = {
 
 CURRENCY_CODES = {"USD", "EUR", "TRY", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD", "SEK", "NOK", "RUB", "CNY", "AED", "SAR"}
 
-_BIST_ALL_CACHE = {"symbols": [], "ts": 0}
+BIST_CACHE = {"symbols": [], "updated_at": 0}
 
-def fetch_live_bist_all():
+def fetch_live_bist_all(force=False):
     now = time.time()
-    if _BIST_ALL_CACHE["symbols"] and (now - _BIST_ALL_CACHE["ts"] < 21600):
-        return _BIST_ALL_CACHE["symbols"]
+    if not force and BIST_CACHE["symbols"] and (now - BIST_CACHE["updated_at"] < 21600):
+        return BIST_CACHE["symbols"]
 
     symbols = set()
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    }
+    headers = {"User-Agent": "Mozilla/5.0"}
 
-    # Kaynak 1: İş Yatırım Hisseler Tablosu
+    # 1. TradingView Türkiye Tarayıcı API üzerinden aktif tüm BIST hisseleri
     try:
-        res = requests.get(
-            "https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Temel-Degerler-Ve-Oranlar.aspx",
+        res = requests.post(
+            "https://scanner.tradingview.com/turkey/scan",
+            json={
+                "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr"]}],
+                "options": {"lang": "tr"},
+                "symbols": {"query": {"types": []}, "tickers": []},
+                "columns": ["name"],
+                "sort": {"sortBy": "name", "sortOrder": "asc"},
+                "range": [0, 1000]
+            },
             headers=headers,
-            timeout=12
-        )
-        if res.status_code == 200:
-            found = re.findall(r'hisse=([A-Z0-9]{3,6})', res.text)
-            for s in found:
-                if s not in ["XU100", "XU030", "XU050", "XBANK", "XUSIN"]:
-                    symbols.add(s)
+            timeout=10
+        ).json()
+        for row in res.get("data", []):
+            s = row.get("s", "")
+            if ":" in s:
+                exch, code = s.split(":", 1)
+                if exch == "BIST" and code.isalnum():
+                    symbols.add(code.upper())
     except Exception:
         pass
 
-    # Kaynak 2: TradingView Türkiye Hisse Tarama API (Yedek / Tamamlayıcı)
-    try:
-        tv_payload = {
-            "filter": [{"left": "type", "operation": "in_range", "right": ["stock", "dr", "fund"]}],
-            "options": {"lang": "tr"},
-            "symbols": {"query": {"types": []}, "tickers": []},
-            "columns": ["name"],
-            "sort": {"sortBy": "name", "sortOrder": "asc"},
-            "range": [0, 1000]
-        }
-        tv_res = requests.post("https://scanner.tradingview.com/turkey/scan", json=tv_payload, timeout=10).json()
-        for row in tv_res.get("data", []):
-            raw_s = row.get("s", "")
-            if ":" in raw_s:
-                ticker = raw_s.split(":")[1].strip().upper()
-                if re.match(r'^[A-Z0-9]{3,6}$', ticker) and not ticker.startswith("XU"):
-                    symbols.add(ticker)
-    except Exception:
-        pass
+    # 2. Yedek kaynak: İş Yatırım hisse listesi
+    if len(symbols) < 100:
+        try:
+            res = requests.get(
+                "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseSenetleri",
+                headers=headers,
+                timeout=10
+            ).json()
+            for item in res.get("value", []):
+                code = str(item.get("HisseKodu", "")).strip().upper()
+                if code and code.isalnum() and len(code) <= 6:
+                    symbols.add(code)
+        except Exception:
+            pass
 
-    sorted_syms = sorted(list(symbols))
-    if len(sorted_syms) > 50:
-        _BIST_ALL_CACHE["symbols"] = sorted_syms
-        _BIST_ALL_CACHE["ts"] = now
-    return sorted_syms
+    if symbols:
+        sorted_syms = sorted(list(symbols))
+        BIST_CACHE["symbols"] = sorted_syms
+        BIST_CACHE["updated_at"] = now
+        return sorted_syms
+
+    return BIST_CACHE["symbols"]
 
 def calculate_psar(high, low, close, af0=0.02, af_step=0.02, max_af=0.2):
     length = len(close)
@@ -440,6 +443,10 @@ def eval_series_formula(expr_str, df):
             loss = (-delta.where(delta < 0, 0)).ewm(alpha=1/period, adjust=False).mean()
             rs = gain / loss.replace(0, 1e-10)
             return 100 - (100 / (1 + rs))
+        if fn == "ATR":
+            period = int(args[0]) if args else 14
+            tr = pd.concat([df["high"] - df["low"], (df["high"] - df["close"].shift(1)).abs(), (df["low"] - df["close"].shift(1)).abs()], axis=1).max(axis=1)
+            return tr.ewm(alpha=1/period, adjust=False).mean()
         if fn == "BB_UPPER":
             period = int(args[0]) if args else 20
             mult = float(args[1]) if len(args) > 1 else 2.0
@@ -522,15 +529,96 @@ def eval_series_formula(expr_str, df):
         return bool(val) if pd.notna(val) else False
     return bool(result)
 
+def compute_custom_indicator_series(expr_str, df):
+    cleaned = (
+        expr_str.replace(" VE ", " and ")
+        .replace(" VEYA ", " or ")
+        .replace(" ve ", " and ")
+        .replace(" veya ", " or ")
+    )
+    tree = ast.parse(cleaned, mode="eval")
+
+    def get_var(name):
+        n = name.lower()
+        is_prev = False
+        if n.startswith("prev_"):
+            is_prev = True
+            n = n[5:]
+        if n in df.columns:
+            s = df[n]
+            return s.shift(1) if is_prev else s
+        raise ValueError(f"Bilinmeyen değişken: {name}")
+
+    def call_fn(func_name, args):
+        fn = func_name.upper()
+        if fn == "EMA":
+            p = int(args[0]) if args else 20
+            return df["close"].ewm(span=p, adjust=False).mean()
+        if fn == "SMA":
+            p = int(args[0]) if args else 20
+            return df["close"].rolling(window=p).mean()
+        if fn == "RSI":
+            p = int(args[0]) if args else 14
+            d = df["close"].diff()
+            g = (d.where(d > 0, 0)).ewm(alpha=1/p, adjust=False).mean()
+            l = (-d.where(d < 0, 0)).ewm(alpha=1/p, adjust=False).mean()
+            return 100 - (100 / (1 + (g / l.replace(0, 1e-10))))
+        if fn == "ATR":
+            p = int(args[0]) if args else 14
+            tr = pd.concat([df["high"] - df["low"], (df["high"] - df["close"].shift(1)).abs(), (df["low"] - df["close"].shift(1)).abs()], axis=1).max(axis=1)
+            return tr.ewm(alpha=1/p, adjust=False).mean()
+        if fn == "BB_UPPER":
+            p = int(args[0]) if args else 20
+            m = float(args[1]) if len(args) > 1 else 2.0
+            return df["close"].rolling(window=p).mean() + m * df["close"].rolling(window=p).std()
+        if fn == "BB_LOWER":
+            p = int(args[0]) if args else 20
+            m = float(args[1]) if len(args) > 1 else 2.0
+            return df["close"].rolling(window=p).mean() - m * df["close"].rolling(window=p).std()
+        if fn == "PSAR":
+            return df["psar"]
+        if fn == "SUPERTREND":
+            return df["supertrend"]
+        if fn == "VWAP":
+            return df["vwap"]
+        if fn == "MACD":
+            return df["macd"]
+        if fn == "MACD_SIGNAL":
+            return df["macd_signal"]
+        if fn == "PREV":
+            s = args[0]
+            b = int(args[1]) if len(args) > 1 else 1
+            return s.shift(b) if isinstance(s, pd.Series) else s
+        raise ValueError(f"Bilinmeyen fonksiyon: {func_name}")
+
+    def _eval(node):
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant):
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            return get_var(node.id)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            return call_fn(node.func.id, [_eval(a) for a in node.args])
+        if isinstance(node, ast.UnaryOp) and type(node.op) in SAFE_OPS:
+            return SAFE_OPS[type(node.op)](_eval(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in SAFE_OPS:
+            return SAFE_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+        raise ValueError("Geçersiz gösterge formülü")
+
+    res = _eval(tree)
+    if not isinstance(res, pd.Series):
+        res = pd.Series([float(res)] * len(df), index=df.index)
+    return res
+
 @app.route("/")
 def index():
     return render_template("index.html")
 
 @app.route("/api/bist_all")
 def api_bist_all():
-    if request.args.get("force") == "1":
-        _BIST_ALL_CACHE["ts"] = 0
-    syms = fetch_live_bist_all()
+    force = request.args.get("force", "0") == "1"
+    syms = fetch_live_bist_all(force=force)
     return jsonify({"symbols": syms, "count": len(syms)})
 
 @app.route("/api/search")
@@ -653,6 +741,14 @@ def api_data():
                 })
 
         candles = df[["time", "open", "high", "low", "close"]].to_dict(orient="records")
+        volume_series = [
+            {
+                "time": int(r.time),
+                "value": float(r.volume),
+                "color": "rgba(38, 166, 154, 0.45)" if r.close >= r.open else "rgba(239, 83, 80, 0.45)"
+            }
+            for r in df.itertuples() if pd.notna(r.volume)
+        ]
         macd_hist = [
             {"time": int(r.time), "value": round(r.macd_hist, 4), "color": "#26a69a" if r.macd_hist >= 0 else "#ef5350"}
             for r in df.itertuples() if pd.notna(r.macd_hist)
@@ -660,6 +756,7 @@ def api_data():
 
         return jsonify({
             "candles": candles,
+            "volume": volume_series,
             "ema20": to_series("ema20"),
             "ema50": to_series("ema50"),
             "ema200": to_series("ema200"),
@@ -796,6 +893,42 @@ def api_scan():
     results.sort(key=lambda x: x["change"], reverse=True)
     return jsonify({"results": results})
 
+@app.route("/api/custom_indicator_eval", methods=["POST"])
+def api_custom_indicator_eval():
+    body = request.get_json() or {}
+    symbol = body.get("symbol", "BTCUSDT").strip()
+    interval = body.get("interval", "1d")
+    formula = body.get("formula", "").strip()
+    if not formula:
+        return jsonify({"error": "Formül boş olamaz"}), 400
+    try:
+        df = fetch_universal_df(symbol, "", interval, target_bars=10000)
+        df = compute_indicators(df)
+        series = compute_custom_indicator_series(formula, df)
+        points = [
+            {"time": int(df["time"].iloc[i]), "value": round(float(series.iloc[i]), 4)}
+            for i in range(len(df)) if pd.notna(series.iloc[i])
+        ]
+        return jsonify({"points": points})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/custom_indicators", methods=["GET", "POST"])
+def handle_custom_indicators():
+    if not GSHEET_URL:
+        return jsonify([]) if request.method == "GET" else jsonify({"status": "no_url"})
+    try:
+        if request.method == "GET":
+            res = requests.get(GSHEET_URL, params={"key": "CUSTOM_INDICATORS"}, timeout=10)
+            data = res.json()
+            return jsonify(data if isinstance(data, list) else [])
+        else:
+            payload = request.get_json()
+            requests.post(GSHEET_URL, json={"key": "CUSTOM_INDICATORS", "drawings": payload.get("indicators", [])}, timeout=10)
+            return jsonify({"status": "ok"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 @app.route("/api/formulas", methods=["GET", "POST"])
 def handle_formulas():
     default_formulas = [
@@ -877,7 +1010,6 @@ def handle_watchlist():
         else:
             payload = request.get_json()
             lists_to_save = dict(payload.get("lists", {}))
-            # Google Sheets hucre karakter sinirini asmamak icin BIST Tum haric kullanici listelerini buluta yazar
             if "BIST Tüm" in lists_to_save and len(lists_to_save["BIST Tüm"]) > 100:
                 del lists_to_save["BIST Tüm"]
             requests.post(GSHEET_URL, json={"key": "WATCHLISTS_V2", "drawings": lists_to_save}, timeout=10)

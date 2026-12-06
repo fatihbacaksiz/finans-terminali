@@ -30,7 +30,7 @@
     button.alert-btn { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ff9800; }
     button.list-toggle { background: #2a2e39; cursor: pointer; font-weight: 600; color: #ffeb3b; }
     
-    .ind-modal { position: absolute; top: 52px; left: 10px; width: 285px; max-height: 82vh; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
+    .ind-modal { position: absolute; top: 52px; left: 10px; width: 295px; max-height: 82vh; overflow-y: auto; background: #1e222d; border: 1px solid #363a45; border-radius: 6px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: none; }
     .ind-modal.open { display: block; }
     .ind-title { font-size: 11px; font-weight: bold; color: #787b86; text-transform: uppercase; margin: 10px 0 6px; border-bottom: 1px solid #2a2e39; padding-bottom: 4px; }
     .ind-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 13px; }
@@ -87,6 +87,7 @@
     .tool-btn { width: 36px; height: 34px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
     .tool-btn:hover { background: #2a2e39; color: #fff; }
     .tool-btn.active { background: #2962ff; color: #fff; }
+    .tool-btn.magnet-active { background: #ff9800; color: #131722; }
     .tool-sep { width: 26px; height: 1px; background: #2a2e39; margin: 3px 0; flex-shrink: 0; }
     
     .charts-column { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
@@ -102,7 +103,6 @@
     .sub-chart-wrapper.visible { display: block; }
     #subChart { width: 100%; height: 100%; }
     
-    /* Takip Listesi Paneli + Yukarı/Aşağı Sıralama */
     .watchlist-panel { width: 265px; background: #1e222d; border-left: 1px solid #2a2e39; display: flex; flex-direction: column; flex-shrink: 0; z-index: 35; }
     .watchlist-panel.hidden { display: none; }
     .wl-top { padding: 10px; border-bottom: 1px solid #2a2e39; display: flex; flex-direction: column; gap: 7px; background: #191d27; }
@@ -164,8 +164,10 @@
     <span class="status-bar" id="statusText">Hazır</span>
   </div>
 
+  <!-- İndikatörler Penceresi -->
   <div class="ind-modal" id="indModal">
     <div class="ind-title" style="margin-top:0;">Ana Grafik Göstergeleri</div>
+    <div class="ind-row"><label><input type="checkbox" id="chk-volume" onchange="toggleIndicator('volume')"> <span class="ind-dot" style="background:#26a69a"></span> Hacim (Volume)</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema20" onchange="toggleIndicator('ema20')"> <span class="ind-dot" style="background:#2962ff"></span> EMA 20</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema50" onchange="toggleIndicator('ema50')"> <span class="ind-dot" style="background:#ff9800"></span> EMA 50</label></div>
     <div class="ind-row"><label><input type="checkbox" id="chk-ema200" onchange="toggleIndicator('ema200')"> <span class="ind-dot" style="background:#ab47bc"></span> EMA 200</label></div>
@@ -188,8 +190,24 @@
       <button onclick="addCustomEMA()">+ EMA Ekle</button>
     </div>
     <div class="custom-ma-list" id="customMaList"></div>
+
+    <div class="ind-title">✨ Özel Gösterge Yaz</div>
+    <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
+      <input type="text" id="customIndName" placeholder="Adı (Örn: Takip Stop)" style="width:100%; padding:5px 8px;">
+      <input type="text" id="customIndFormula" placeholder="Formül: close - ATR(14) * 2" style="width:100%; padding:5px 8px; font-family:monospace; color:#4caf50;">
+      <div style="display:flex; gap:5px;">
+        <select id="customIndPane" style="flex:1; padding:5px;">
+          <option value="main">Ana Grafik Üzerine</option>
+          <option value="sub">Alt Panele Çiz</option>
+        </select>
+        <input type="color" id="customIndColor" value="#00e5ff" style="width:36px; height:30px; padding:2px;">
+        <button onclick="addCustomScriptIndicator()" style="background:#2962ff; border:none; font-weight:bold; cursor:pointer; padding:0 10px;">Ekle</button>
+      </div>
+    </div>
+    <div class="custom-ma-list" id="customScriptList"></div>
   </div>
 
+  <!-- Tarayıcı Penceresi -->
   <div class="modal-overlay" id="screenerOverlay">
     <div class="modal-box">
       <div class="modal-header">
@@ -248,6 +266,7 @@
     </div>
   </div>
 
+  <!-- Alarm Yönetim Merkezi Penceresi -->
   <div class="modal-overlay" id="alertsOverlay">
     <div class="modal-box">
       <div class="modal-header">
@@ -276,6 +295,7 @@
   <div class="workspace">
     <div class="sidebar">
       <button class="tool-btn active" id="btn-cursor" onclick="setTool('cursor')" title="İmleç (Seç / Düzenle / Kaydır)">↖</button>
+      <button class="tool-btn" id="btn-magnet" onclick="toggleMagnet()" title="Mıknatıs Modu (Mum Uçlarına Yapış)">🧲</button>
       <div class="tool-sep"></div>
       <button class="tool-btn" id="btn-trend" onclick="setTool('trend')" title="Trend Çizgisi">╱</button>
       <button class="tool-btn" id="btn-ray" onclick="setTool('ray')" title="Sağa Uzayan Işın (Ray)">⟋</button>
@@ -366,6 +386,7 @@
     document.getElementById('interval').value = sessionState.interval || '1d';
 
     const DEFAULT_IND_PREFS = {
+      volume: true,
       ema20: true, ema50: true, ema200: false,
       sma50: false, sma200: false, vwap: false, supertrend: false,
       psar: true, bb: false,
@@ -404,6 +425,15 @@
     });
 
     const candleSeries = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
+    const volumeSeries = chart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'volume',
+      visible: indPrefs.volume !== false
+    });
+    chart.priceScale('volume').applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 }
+    });
+
     const ema20Series = chart.addLineSeries({ color: '#2962ff', lineWidth: 2, title: 'EMA 20', visible: indPrefs.ema20 });
     const ema50Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'EMA 50', visible: indPrefs.ema50 });
     const ema200Series = chart.addLineSeries({ color: '#ab47bc', lineWidth: 2, title: 'EMA 200', visible: indPrefs.ema200 });
@@ -424,7 +454,7 @@
     const atrSeries = subChart.addLineSeries({ color: '#ce93d8', lineWidth: 2, title: 'ATR 14', visible: indPrefs.atr });
 
     function applySavedIndUI() {
-      ['ema20','ema50','ema200','sma50','sma200','vwap','supertrend','psar','bb','rsi','stoch','macd','atr'].forEach(k => {
+      ['volume','ema20','ema50','ema200','sma50','sma200','vwap','supertrend','psar','bb','rsi','stoch','macd','atr'].forEach(k => {
         const el = document.getElementById(`chk-${k}`);
         if (el) el.checked = !!indPrefs[k];
       });
@@ -462,6 +492,7 @@
 
     let lastCandles = [];
     let customEMAs = [];
+    let customScripts = [];
     const customColors = ['#4caf50', '#00e676', '#ff5252', '#ffd740', '#40c4ff'];
     let savedFormulas = [];
     let activeAlerts = [];
@@ -896,6 +927,7 @@
       indPrefs[name] = checked;
       saveIndPrefs();
       const map = {
+        volume: volumeSeries,
         ema20: ema20Series, ema50: ema50Series, ema200: ema200Series,
         sma50: sma50Series, sma200: sma200Series, vwap: vwapSeries,
         supertrend: supertrendSeries, psar: psarSeries
@@ -924,8 +956,11 @@
       macdSigSeries.applyOptions({ visible: indPrefs.macd });
       atrSeries.applyOptions({ visible: indPrefs.atr });
 
-      if (indPrefs.rsi || indPrefs.stoch || indPrefs.macd || indPrefs.atr) subWrapper.classList.add('visible');
-      else subWrapper.classList.remove('visible');
+      if (indPrefs.rsi || indPrefs.stoch || indPrefs.macd || indPrefs.atr || customScripts.some(s => s.pane === 'sub')) {
+        subWrapper.classList.add('visible');
+      } else {
+        subWrapper.classList.remove('visible');
+      }
       resizeCharts();
     }
 
@@ -963,6 +998,107 @@
       });
     }
 
+    // --- KENDİ GÖSTERGELERİMİZİ YAZMA VE YÖNETME MOTORU ---
+    async function loadCustomScripts() {
+      try {
+        const res = await fetch('/api/custom_indicators');
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            await attachCustomScriptSeries(item, false);
+          }
+        }
+      } catch (e) {}
+      renderCustomScriptList();
+    }
+
+    async function addCustomScriptIndicator() {
+      const name = document.getElementById('customIndName').value.trim() || 'Özel Gösterge';
+      const formula = document.getElementById('customIndFormula').value.trim();
+      const pane = document.getElementById('customIndPane').value;
+      const color = document.getElementById('customIndColor').value;
+      if (!formula) { alert('Lütfen bir formül yazın.'); return; }
+
+      const item = { id: Date.now().toString(), name, formula, pane, color };
+      const ok = await attachCustomScriptSeries(item, true);
+      if (ok) {
+        document.getElementById('customIndName').value = '';
+        document.getElementById('customIndFormula').value = '';
+        saveCustomScriptsToCloud();
+        renderCustomScriptList();
+      }
+    }
+
+    async function attachCustomScriptSeries(item, showError) {
+      const symbol = document.getElementById('symbol').value.toUpperCase().trim();
+      const interval = document.getElementById('interval').value;
+      try {
+        const res = await fetch('/api/custom_indicator_eval', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, interval, formula: item.formula })
+        });
+        const data = await res.json();
+        if (data.error) {
+          if (showError) alert('Formül Hatası: ' + data.error);
+          return false;
+        }
+        let targetChart = chart;
+        if (item.pane === 'sub') {
+          subWrapper.classList.add('visible');
+          resizeCharts();
+          targetChart = subChart;
+        }
+        if (!item.series) {
+          item.series = targetChart.addLineSeries({ color: item.color, lineWidth: 2, title: item.name });
+          customScripts.push(item);
+        }
+        item.series.setData(data.points || []);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function removeCustomScript(id) {
+      const idx = customScripts.findIndex(s => s.id === id);
+      if (idx > -1) {
+        const removedPane = customScripts[idx].pane;
+        const targetChart = removedPane === 'sub' ? subChart : chart;
+        targetChart.removeSeries(customScripts[idx].series);
+        customScripts.splice(idx, 1);
+        saveCustomScriptsToCloud();
+        renderCustomScriptList();
+        if (removedPane === 'sub' && !indPrefs.rsi && !indPrefs.stoch && !indPrefs.macd && !indPrefs.atr && !customScripts.some(s => s.pane === 'sub')) {
+          subWrapper.classList.remove('visible');
+          resizeCharts();
+        }
+      }
+    }
+
+    function renderCustomScriptList() {
+      const box = document.getElementById('customScriptList');
+      if (!box) return;
+      box.innerHTML = '';
+      customScripts.forEach(s => {
+        const tag = document.createElement('div');
+        tag.className = 'ma-tag';
+        tag.innerHTML = `<i class="ind-dot" style="background:${s.color}"></i> ${s.name} <span onclick="removeCustomScript('${s.id}')">✕</span>`;
+        box.appendChild(tag);
+      });
+    }
+
+    async function saveCustomScriptsToCloud() {
+      const payload = customScripts.map(({ id, name, formula, pane, color }) => ({ id, name, formula, pane, color }));
+      try {
+        await fetch('/api/custom_indicators', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ indicators: payload })
+        });
+      } catch (e) {}
+    }
+
     function resizeCharts() {
       setTimeout(() => {
         chart.resize(wrapper.clientWidth, wrapper.clientHeight);
@@ -971,6 +1107,7 @@
       }, 30);
     }
 
+    // --- ÇOKLU TAKİP LİSTESİ, SIRALAMA VE BIST TÜM SENKRONİZASYONU ---
     let currentTool = 'cursor';
     let drawings = [];
     let activePoints = [];
@@ -1217,12 +1354,26 @@
       loadChart();
     }
 
+    // --- MIKNATIS MODU (OHLC YAPIŞMA) VE ÇİZİM MOTORU ---
+    let magnetEnabled = false;
+    let snapIndicatorPos = null;
+
+    function toggleMagnet() {
+      magnetEnabled = !magnetEnabled;
+      document.getElementById('btn-magnet').classList.toggle('magnet-active', magnetEnabled);
+      document.getElementById('statusText').innerText = magnetEnabled ? 'Mıknatıs Açık: Mum uçlarına yapışır' : 'Mıknatıs Kapalı';
+      snapIndicatorPos = null;
+      renderDrawings();
+    }
+
     function setTool(tool) {
       currentTool = tool;
       activePoints = [];
       dragTarget = null;
       if (tool !== 'cursor') selectedIdx = -1;
-      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tool-btn').forEach(b => {
+        if (b.id !== 'btn-magnet') b.classList.remove('active');
+      });
       const btn = document.getElementById(`btn-${tool}`);
       if (btn) btn.classList.add('active');
       updateCanvasInteraction();
@@ -1292,15 +1443,41 @@
       return { clientX: e.clientX, clientY: e.clientY };
     }
 
-    function pixelToChart(x, y) {
+    function pixelToChart(x, y, allowSnap = true) {
       const logicalRaw = chart.timeScale().coordinateToLogical(x);
       const logical = (logicalRaw !== null && logicalRaw !== undefined) ? Math.round(logicalRaw * 100) / 100 : null;
       let time = chart.timeScale().coordinateToTime(x);
+      let price = candleSeries.coordinateToPrice(y);
+      snapIndicatorPos = null;
+
+      if (allowSnap && magnetEnabled && logical !== null && lastCandles.length > 0) {
+        const barIdx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
+        const bar = lastCandles[barIdx];
+        const barX = chart.timeScale().logicalToCoordinate(barIdx);
+        if (bar && barX !== null && Math.abs(x - barX) <= 35) {
+          const candidates = [bar.high, bar.low, bar.open, bar.close];
+          let bestPrice = price;
+          let minPixelDist = 28;
+          candidates.forEach(cPrice => {
+            const cy = candleSeries.priceToCoordinate(cPrice);
+            if (cy !== null && Math.abs(y - cy) < minPixelDist) {
+              minPixelDist = Math.abs(y - cy);
+              bestPrice = cPrice;
+            }
+          });
+          if (minPixelDist < 28) {
+            price = bestPrice;
+            time = bar.time;
+            snapIndicatorPos = { x: barX, y: candleSeries.priceToCoordinate(bestPrice) };
+            return { logical: barIdx, time, price };
+          }
+        }
+      }
+
       if ((time === null || time === undefined) && logical !== null && lastCandles.length > 0) {
         const idx = Math.max(0, Math.min(lastCandles.length - 1, Math.round(logical)));
         time = lastCandles[idx].time;
       }
-      const price = candleSeries.coordinateToPrice(y);
       return { logical, time, price };
     }
 
@@ -1393,7 +1570,7 @@
 
       if (currentTool !== 'cursor') {
         if (e.cancelable) e.preventDefault();
-        const pt = pixelToChart(x, y);
+        const pt = pixelToChart(x, y, true);
         if (pt.price === null) return;
 
         if (currentTool === 'hline' || currentTool === 'vline') {
@@ -1428,6 +1605,7 @@
             document.getElementById('statusText').innerText = 'Şimdi 2. noktaya dokunun';
           }
         }
+        snapIndicatorPos = null;
         renderDrawings();
         return;
       }
@@ -1466,7 +1644,7 @@
       const y = clientY - rect.top;
 
       if (currentTool !== 'cursor') {
-        mousePos = pixelToChart(x, y);
+        mousePos = pixelToChart(x, y, true);
         renderDrawings();
         return;
       }
@@ -1477,18 +1655,19 @@
         const d = drawings[dragTarget.idx];
 
         if (dragTarget.mode === 'p1') {
-          const newPt = pixelToChart(x, y);
+          const newPt = pixelToChart(x, y, true);
           if (newPt.price !== null) d.p1 = newPt;
         } else if (dragTarget.mode === 'p2' && d.p2) {
-          const newPt = pixelToChart(x, y);
+          const newPt = pixelToChart(x, y, true);
           if (newPt.price !== null) d.p2 = newPt;
         } else if (dragTarget.mode === 'move') {
+          snapIndicatorPos = null;
           const dx = x - dragTarget.startX;
           const dy = y - dragTarget.startY;
-          const newP1 = pixelToChart(dragTarget.origC1.x + dx, dragTarget.origC1.y + dy);
+          const newP1 = pixelToChart(dragTarget.origC1.x + dx, dragTarget.origC1.y + dy, false);
           if (newP1.price !== null) d.p1 = newP1;
           if (d.p2 && dragTarget.origC2) {
-            const newP2 = pixelToChart(dragTarget.origC2.x + dx, dragTarget.origC2.y + dy);
+            const newP2 = pixelToChart(dragTarget.origC2.x + dx, dragTarget.origC2.y + dy, false);
             if (newP2.price !== null) d.p2 = newP2;
           }
         }
@@ -1507,7 +1686,9 @@
         if (didDragMove) saveDrawings();
         dragTarget = null;
         didDragMove = false;
+        snapIndicatorPos = null;
         updateCanvasInteraction();
+        renderDrawings();
       }
     }
 
@@ -1645,6 +1826,17 @@
           if (isSelected) { drawHandle(c1.x, c1.y); drawHandle(c2.x, c2.y); }
         }
       });
+
+      // Mıknatıs kenetlenme hedef halkası
+      if (snapIndicatorPos && snapIndicatorPos.x !== null && snapIndicatorPos.y !== null) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(snapIndicatorPos.x, snapIndicatorPos.y, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ff9800';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     async function saveDrawings() {
@@ -1730,6 +1922,7 @@
 
       lastCandles = data.candles;
       candleSeries.setData(data.candles);
+      volumeSeries.setData(data.volume || []);
       ema20Series.setData(data.ema20);
       ema50Series.setData(data.ema50);
       ema200Series.setData(data.ema200);
@@ -1750,6 +1943,9 @@
       atrSeries.setData(data.atr);
 
       customEMAs.forEach(m => m.series.setData(computeEMAArray(lastCandles, m.period)));
+      for (const s of customScripts) {
+        await attachCustomScriptSeries(s, false);
+      }
 
       chart.priceScale('right').applyOptions({ autoScale: true });
       const total = data.candles.length;
@@ -1768,6 +1964,7 @@
     resizeCharts();
     loadWatchlists();
     loadSavedFormulas();
+    loadCustomScripts();
     loadAlerts();
     loadChart();
   </script>
